@@ -4,10 +4,11 @@ import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MI
 import { VerifiedBadge, Toast } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
 import { pushBack } from '../lib/back.js'
+import LocationPicker, { sectorOf } from '../components/LocationPicker.jsx'
 
 // PG owner flow: intro → find your PG (claim) → contact → optional details → done
 const SAVE = 'sp_owner_flow'
-const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner_name: '', phone: '', visit_time: '', pg_name: '', area: '', beds: '' },
+const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner_name: '', phone: '', visit_time: '', pg_name: '', area: '', loc: null },
   d: { rent_min: '', rent_max: '', gender: '', meals: '', amenities: [], photos: [] } }
 
 export default function Owner({ pgs, query }) {
@@ -24,6 +25,7 @@ export default function Owner({ pgs, query }) {
   const [toast, setToast] = useState('')
   const [demand, setDemand] = useState(null)
   const [mine, setMine] = useState([])
+  const [picking, setPicking] = useState(false)
 
   useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify({ ...f, at: Date.now() })) } catch {} }, [f])
   useEffect(() => { track('owner_open'); owner.myLeads().then(setMine).catch(() => {}) }, [])
@@ -59,7 +61,9 @@ export default function Owner({ pgs, query }) {
     try {
       const id = await owner.submit({
         owner_name: f.c.owner_name, phone, visit_time: f.c.visit_time, pg_id: f.pg_id || '',
-        pg_name: pg ? pg.name : f.c.pg_name, area: pg ? (pg.sector ? 'Sector ' + pg.sector : pg.address) : f.c.area, beds: f.c.beds,
+        pg_name: pg ? pg.name : f.c.pg_name, area: pg ? (pg.sector ? 'Sector ' + pg.sector : pg.address) : f.c.area,
+        // location goes to the team as text + coordinates (Admin shows an "Open in Google Maps" link)
+        message: !pg && f.c.loc ? `📍 ${f.c.loc.address} · ${f.c.loc.lat},${f.c.loc.lng}` : '',
       })
       track('owner_submit', f.pg_id, { claimed: !!f.pg_id })
       set({ lead: id, step: 'details' })
@@ -136,6 +140,12 @@ export default function Owner({ pgs, query }) {
   )
 
   // ── 3. Contact (required) ──
+  if (f.step === 'contact' && picking) return (
+    <LocationPicker initial={f.c.loc} onClose={() => setPicking(false)} onPick={(loc) => {
+      setPicking(false)
+      setF(x => ({ ...x, c: { ...x.c, loc, area: x.c.area || (sectorOf(loc.address) ? 'Sector ' + sectorOf(loc.address) : loc.address.split(',')[0]) } }))
+    }} />
+  )
   if (f.step === 'contact') return (
     <div className="page owner">
       {header('Your details', () => set({ step: 'find' }))}
@@ -146,9 +156,13 @@ export default function Owner({ pgs, query }) {
         ) : (
           <>
             <label>PG name<input className="input" required maxLength={100} value={f.c.pg_name} onChange={e => setC('pg_name', e.target.value)} /></label>
-            <div className="two">
-              <label>Area / sector<input className="input" required maxLength={120} placeholder="e.g. Sector 30" value={f.c.area} onChange={e => setC('area', e.target.value)} /></label>
-              <label>No. of beds<input className="input" inputMode="numeric" maxLength={4} value={f.c.beds} onChange={e => setC('beds', e.target.value.replace(/\D/g, ''))} /></label>
+            <label>Area / sector<input className="input" required maxLength={120} placeholder="e.g. Sector 30" value={f.c.area} onChange={e => setC('area', e.target.value)} /></label>
+            <div className="field">
+              <span className="field-label">PG location <small className="muted">(helps our team reach you)</small></span>
+              <button type="button" className={'loc-field' + (f.c.loc ? ' set' : '')} onClick={() => setPicking(true)}>
+                <span>📍</span>
+                <span><b>{f.c.loc ? f.c.loc.address : 'Set location on map'}</b><small>{f.c.loc ? 'Tap to change' : 'Search or move the pin, like Uber / Zomato'}</small></span>
+              </button>
             </div>
           </>
         )}

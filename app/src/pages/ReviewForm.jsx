@@ -4,6 +4,7 @@ import { PILLARS } from '../lib/constants.js'
 import { StarsInput, VerifiedBadge } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
 import { pushBack } from '../lib/back.js'
+import LocationPicker, { sectorOf } from '../components/LocationPicker.jsx'
 
 const LABELS = ['', 'Very bad', 'Bad', 'Okay', 'Good', 'Excellent']
 
@@ -199,6 +200,7 @@ function PickPg({ pgs, onAdded }) {
   const [add, setAdd] = useState(null) // { name, area, gender, lat, lng }
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [picking, setPicking] = useState(false)
   const adding = !!add
   useEffect(() => (adding ? pushBack(() => setAdd(null)) : undefined), [adding]) // phone back closes the add form
   const t = pick.trim().toLowerCase()
@@ -208,12 +210,6 @@ function PickPg({ pgs, onAdded }) {
     .sort((a, b) => b.verified - a.verified || a.name.localeCompare(b.name)).slice(0, 40)
 
   const startAdd = () => { setErr(''); setAdd({ name: sec ? '' : pick.trim(), area: sec ? 'Sector ' + sec[1] : '', gender: '', lat: null, lng: null }); track('add_pg_open') }
-  const locate = () => {
-    if (!navigator.geolocation) { setErr('Location is not available on this phone.'); return }
-    navigator.geolocation.getCurrentPosition(
-      p => setAdd(a => ({ ...a, lat: p.coords.latitude, lng: p.coords.longitude })),
-      () => setErr('Could not get your location. You can skip this.'), { enableHighAccuracy: true, timeout: 10000 })
-  }
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setErr('')
     try {
@@ -224,6 +220,12 @@ function PickPg({ pgs, onAdded }) {
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
+  if (add && picking) return (
+    <LocationPicker initial={add.lat != null ? add : null} onClose={() => setPicking(false)} onPick={(loc) => {
+      setPicking(false)
+      setAdd(a => ({ ...a, lat: loc.lat, lng: loc.lng, address: loc.address, area: a.area || (sectorOf(loc.address) ? 'Sector ' + sectorOf(loc.address) : loc.address.split(',')[0]) }))
+    }} />
+  )
   if (add) return (
     <div className="page">
       <header className="top simple"><button className="icon-btn" onClick={() => setAdd(null)}>‹</button><b>Add your PG</b><span /></header>
@@ -235,8 +237,13 @@ function PickPg({ pgs, onAdded }) {
         <div className="chips wrap">{[['boys', 'Boys'], ['girls', 'Girls'], ['coed', 'Co-ed']].map(([k, l]) => (
           <button type="button" key={k} className={'chip' + (add.gender === k ? ' on' : '')} onClick={() => setAdd({ ...add, gender: add.gender === k ? '' : k })}>{l}</button>))}
         </div>
-        <button type="button" className={'btn btn-block ' + (add.lat != null ? 'btn-ghost' : 'btn-outline')} onClick={locate}>
-          {add.lat != null ? '📍 Location added ✓' : "📍 I'm at the PG now, use my location (optional)"}</button>
+        <div className="field">
+          <span className="field-label">PG location <small className="muted">(optional, puts it on the map)</small></span>
+          <button type="button" className={'loc-field' + (add.lat != null ? ' set' : '')} onClick={() => setPicking(true)}>
+            <span>📍</span>
+            <span><b>{add.lat != null ? (add.address || 'Location set') : 'Set location on map'}</b><small>{add.lat != null ? 'Tap to change' : 'Search or move the pin'}</small></span>
+          </button>
+        </div>
         <p className="muted small">Location only puts the PG on the map. Your name and email are never shown with it.</p>
         {err && <div className="notice error">{err}</div>}
         <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Adding…' : 'Add PG and rate it'}</button>

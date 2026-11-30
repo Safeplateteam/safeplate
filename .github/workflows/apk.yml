@@ -23,6 +23,9 @@ jobs:
           npm run build
           npm i --no-save @capacitor/cli@7 @capacitor/android@7 @capacitor/assets
           npx cap add android
+          # location permission: "Near me" and the in-app PG location picker
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -c ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
           npx @capacitor/assets generate --android || echo "icon generation skipped"
           npx cap sync android
       - name: Gradle build (debug APK, installable by sharing the file)

@@ -399,3 +399,24 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 /* unverified PGs rated by SafePlate residents */
 .web-rating.resident-rating { color: var(--green-2); font-weight: 700; }
 .empty p { margin: 0 0 12px; line-height: 1.5; }
+
+/* in-app location picker (Uber / Zomato style) */
+.picker { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; background: var(--bg, #F7F8FA);
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.picker-search { position: relative; padding: 8px 16px; z-index: 2; }
+.picker-results { position: absolute; left: 16px; right: 16px; top: 100%; background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 50vh; overflow: auto; }
+.picker-results button { display: block; width: 100%; text-align: left; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.picker-results b { display: block; font-size: 14px; } .picker-results small { color: var(--muted); font-size: 12px; }
+.picker-map { position: relative; flex: 1; min-height: 200px; }
+.picker-leaflet { position: absolute; inset: 0; }
+.picker-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); z-index: 500; pointer-events: none; transition: transform .15s; }
+.picker-pin.up { transform: translate(-50%, -115%); }
+.picker-me { position: absolute; right: 12px; bottom: 12px; z-index: 500; background: #fff; border: 1px solid var(--line); border-radius: 999px;
+  padding: 10px 14px; font-weight: 600; color: var(--green); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.picker-card { background: #fff; padding: 14px 16px 16px; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.08); display: grid; gap: 8px; }
+.picker-card small { color: var(--muted); } .picker-card b { font-size: 15px; line-height: 1.35; }
+.loc-field { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 12px 14px; background: #fff;
+  border: 1.5px dashed var(--green-2); border-radius: 12px; font-size: 20px; }
+.loc-field span:last-child { display: grid; font-size: 14px; } .loc-field small { color: var(--muted); font-size: 12px; }
+.loc-field.set { border-style: solid; background: var(--green-soft); }

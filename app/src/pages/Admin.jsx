@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { admin, uploadPhoto } from '../lib/api.js'
+import { mapsLink } from '../components/LocationPicker.jsx'
 import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS } from '../lib/constants.js'
 import { VerifiedBadge, Toast, timeAgo } from '../components/ui.jsx'
 import { go } from '../App.jsx'
@@ -160,9 +161,11 @@ function Owners({ pass, flash, pgs, onEdit }) {
   useEffect(() => { load() }, []) // eslint-disable-line
   const set = async (l, st) => { await admin.setOwnerLead(pass, l.id, st); load() }
   // open the PG editor pre-filled from the request (existing Google listing or a new PG)
+  const coords = (l) => { const m = String(l.message || '').match(/(\d{2}\.\d+),\s*(\d{2}\.\d+)/); return m ? { lat: +m[1], lng: +m[2] } : null }
   const openEditor = (l) => {
     const base = (l.pg_id && pgs?.find(p => p.id === l.pg_id)) || { name: l.pg_name, address: l.area, sector: (String(l.area || '').match(/\d{1,3}/) || [])[0], amenities: [], photos: [], audit_checklist: {} }
-    onEdit({ ...base, verified: true,
+    const c = coords(l)
+    onEdit({ ...base, verified: true, lat: base.lat ?? c?.lat, lng: base.lng ?? c?.lng,
       rent_min: base.rent_min ?? l.rent_min, rent_max: base.rent_max ?? l.rent_max, gender: base.gender || l.gender, meals: base.meals || l.meals,
       amenities: [...new Set([...(base.amenities || []), ...(l.amenities || [])])],
       photos: [...(l.photos || []), ...(base.photos || [])].slice(0, 10),
@@ -187,6 +190,7 @@ function Owners({ pass, flash, pgs, onEdit }) {
           <div className="small muted">
             {[l.visit_time && 'Visit: ' + l.visit_time, l.rent_min && `₹${l.rent_min}–${l.rent_max || l.rent_min}`, l.gender, l.meals, (l.amenities || []).length && l.amenities.length + ' amenities', l.message].filter(Boolean).join(' · ')}
           </div>
+          {coords(l) && <a className="btn btn-small btn-outline" style={{ marginTop: 6 }} href={mapsLink(coords(l).lat, coords(l).lng)} target="_blank" rel="noreferrer">📍 Open in Google Maps</a>}
           {l.photos?.length > 0 && <div className="thumbs">{l.photos.map(u => <img key={u} src={u} alt="" />)}</div>}
           <div className="chips wrap" style={{ marginTop: 8 }}>
             {OWNER_STEPS.map(([st, label]) => (
