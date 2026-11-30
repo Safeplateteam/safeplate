@@ -8,17 +8,28 @@ const WEB = !Capacitor.isNativePlatform()
 const stack = []
 let seq = 0
 let skip = 0
+const dropping = new Set()
 
 export function pushBack(fn) {
   const entry = { fn, id: ++seq }
   stack.push(entry)
-  if (WEB) window.history.pushState({ d: window.history.state?.d || 0, spLayer: entry.id }, '', window.location.href)
+  if (WEB) {
+    const st = { d: window.history.state?.d || 0, spLayer: entry.id }
+    // a layer that closed a moment ago still owns the current entry → take it over instead of stacking
+    if (dropping.has(window.history.state?.spLayer)) window.history.replaceState(st, '', window.location.href)
+    else window.history.pushState(st, '', window.location.href)
+  }
   return () => {
     const i = stack.indexOf(entry)
     if (i < 0) return                       // already closed by the back button
     stack.splice(i, 1)
     // closed from the UI: drop its history entry too (unless the user already navigated on)
-    if (WEB && window.history.state?.spLayer === entry.id) { skip++; window.history.back() }
+    if (!WEB) return
+    dropping.add(entry.id)
+    queueMicrotask(() => {
+      dropping.delete(entry.id)
+      if (window.history.state?.spLayer === entry.id) { skip++; window.history.back() }
+    })
   }
 }
 

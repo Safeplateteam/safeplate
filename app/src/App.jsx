@@ -24,20 +24,34 @@ function parse() {
 // Every screen change is a real history entry with a depth counter (state.d), so the
 // browser / phone back button walks back through the app's screens.
 const notify = () => window.dispatchEvent(new HashChangeEvent('hashchange'))
-export const go = (to) => {
+// hash of each screen by depth, so go() can tell if the target is the screen right behind us
+const trail = (() => { try { return JSON.parse(sessionStorage.getItem('sp_trail') || '[]') } catch { return [] } })()
+function remember(cut) {
+  const d = window.history.state?.d || 0
+  trail[d] = window.location.hash || '#/'
+  if (cut) trail.length = d + 1
+  try { sessionStorage.setItem('sp_trail', JSON.stringify(trail)) } catch {}
+}
+export const go = (to, opts = {}) => {
   if (window.location.hash === '#' + to) return
-  window.history.pushState({ d: (window.history.state?.d || 0) + 1 }, '', '#' + to)
+  const d = window.history.state?.d || 0
+  if (d > 0 && trail[d - 1] === '#' + to) { window.history.back(); return }   // A → B → A becomes "back"
+  if (opts.replace) window.history.replaceState({ d }, '', '#' + to)
+  else window.history.pushState({ d: d + 1 }, '', '#' + to)
+  remember(true)
   notify()
 }
 // in-app "‹" buttons: go back a screen if we came from inside the app, else to the fallback
 export const goBack = (fallback = '/') => {
   if ((window.history.state?.d || 0) > 0) window.history.back()
-  else { window.history.replaceState({ d: 0 }, '', '#' + fallback); notify() }
+  else { window.history.replaceState({ d: 0 }, '', '#' + fallback); remember(true); notify() }
 }
 // put the landing screen underneath the current screen in history, so back reaches it
 function stackOnLanding(hash) {
   window.history.replaceState({ spLanding: true, d: 0 }, '', '#/')
+  remember(true)
   window.history.pushState({ d: 1 }, '', hash)
+  remember(true)
 }
 
 // Resume where the user was if the app is reopened within this window
@@ -82,7 +96,7 @@ export default function App() {
   const refresh = useCallback(() => loadPgs().then(setPgs).catch(e => setErr(e.message)), [])
 
   useEffect(() => {
-    const on = () => { setRoute(parse()); window.scrollTo(0, 0) }
+    const on = () => { remember(false); setRoute(parse()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', on)
     // back / forward: close an open sheet first, skip stale sheet entries, show landing when reached
     const onPop = (e) => {

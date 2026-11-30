@@ -3,6 +3,7 @@ import { owner, uploadPhoto, track } from '../lib/api.js'
 import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MIN } from '../lib/constants.js'
 import { VerifiedBadge, Toast } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
+import { pushBack } from '../lib/back.js'
 
 // PG owner flow: intro → find your PG (claim) → contact → optional details → done
 const SAVE = 'sp_owner_flow'
@@ -13,7 +14,8 @@ export default function Owner({ pgs, query }) {
   const [f, setF] = useState(() => {
     // resume an unfinished flow (e.g. Android closed the app) or jump to details from "My PG"
     if (query?.lead) return { ...blank, step: 'details', lead: query.lead }
-    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && Date.now() - s.at < 86400000 && s.step !== 'done') return s } catch {}
+    // only an unsent form is resumed; once sent, rent & photos are added from "My PG"
+    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && Date.now() - s.at < 86400000 && ['intro', 'find', 'contact'].includes(s.step)) return s } catch {}
     return blank
   })
   const [q, setQ] = useState('')
@@ -26,6 +28,13 @@ export default function Owner({ pgs, query }) {
   useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify({ ...f, at: Date.now() })) } catch {} }, [f])
   useEffect(() => { track('owner_open'); owner.myLeads().then(setMine).catch(() => {}) }, [])
   useEffect(() => { window.scrollTo(0, 0); setErr('') }, [f.step])
+  // phone / browser back inside the form goes to the previous step
+  useEffect(() => {
+    const prev = { find: 'intro', contact: 'find' }[f.step]
+    return prev ? pushBack(() => setF(x => ({ ...x, step: prev }))) : undefined
+  }, [f.step])
+  // leave the flow for "My PG": back if we came from there, otherwise replace this screen
+  const toMyPg = () => { try { localStorage.removeItem(SAVE) } catch {} query?.lead ? goBack('/my-pg') : go('/my-pg', { replace: true }) }
 
   const pg = useMemo(() => (f.pg_id && pgs ? pgs.find(p => p.id === f.pg_id) : null), [f.pg_id, pgs])
   const sector = pg?.sector || (f.c.area.match(/\d{1,3}/) || [])[0]
@@ -164,7 +173,7 @@ export default function Owner({ pgs, query }) {
   // ── 4. Details (optional, speeds up the visit) ──
   if (f.step === 'details') return (
     <div className="page owner">
-      {header('PG details (optional)', () => go('/my-pg'))}
+      {header('PG details (optional)', toMyPg)}
       <div className="pad form">
         <Progress at={3} />
         <div className="notice ok small">✓ Request sent! Add a few details now and our visit will be quicker. You can skip this.</div>
@@ -211,8 +220,8 @@ export default function Owner({ pgs, query }) {
         <h2>Thank you!</h2>
         <p>The SafePlate team will call you within 2 days to schedule the visit.</p>
         <Tracker status="new" />
-        <button className="btn btn-primary btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/my-pg') }}>See my PG status</button>
-        <button className="btn btn-ghost btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/') }}>Back to home</button>
+        <button className="btn btn-primary btn-block" onClick={toMyPg}>See my PG status</button>
+        <button className="btn btn-ghost btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/', { replace: true }) }}>Back to home</button>
       </div>
     </div>
   )
