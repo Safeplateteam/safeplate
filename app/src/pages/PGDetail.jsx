@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { loadPgDetail, requestVisit, sendFeedback, track } from '../lib/api.js'
+import { loadPgDetail, requestVisit, sendFeedback, track, uploadPhoto, addPgPhotos } from '../lib/api.js'
 import { PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor } from '../lib/constants.js'
 import { Gallery, VerifiedBadge, UnverifiedBadge, ScorePill, Bar, Stars, Sheet, Toast, timeAgo } from '../components/ui.jsx'
 import MapView from '../components/MapView.jsx'
 import { go, goBack } from '../App.jsx'
 
-export default function PGDetail({ pg, loading }) {
+export default function PGDetail({ pg, loading, onChange }) {
   const [d, setD] = useState(null)
   const [visit, setVisit] = useState(false)
   const [toast, setToast] = useState('')
+  const [added, setAdded] = useState([])      // photos this user just added (shown at once)
+  const [uploading, setUploading] = useState(0)
   useEffect(() => { if (pg) loadPgDetail(pg.id).then(setD) }, [pg])
 
   // count how often each problem is mentioned by residents
@@ -23,12 +25,31 @@ export default function PGDetail({ pg, loading }) {
 
   const s = pg.score || {}
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2600) }
+  const photos = [...(pg.photos || []), ...added.filter(u => !(pg.photos || []).includes(u))]
+  const addPhotos = async (files) => {
+    const list = [...files].slice(0, 5); if (!list.length) return
+    setUploading(list.length)
+    try {
+      const urls = []
+      for (const f of list) { urls.push(await uploadPhoto(f, 'reviews')); setUploading(n => n - 1) }
+      await addPgPhotos(pg.id, urls)
+      setAdded(a => [...a, ...urls]); track('add_pg_photos', pg.id, { n: urls.length })
+      flash(`📷 ${urls.length} photo${urls.length > 1 ? 's' : ''} added. Thank you!`)
+      onChange?.()
+    } catch (x) { flash(x.message) } finally { setUploading(0) }
+  }
 
   return (
     <div className="page detail">
       <div className="detail-media">
-        <Gallery photos={pg.photos} alt={pg.name} height={280} />
+        <Gallery photos={photos} alt={pg.name} height={280} />
         <button className="back-btn" onClick={() => goBack('/')}>‹</button>
+        {!pg.verified && (
+          <label className={'add-photos-btn' + (uploading ? ' busy' : '')}>
+            {uploading ? 'Uploading…' : photos.length ? '＋ Add photos' : '＋ Add the first photo'}
+            <input type="file" accept="image/*" multiple hidden disabled={!!uploading} onChange={e => { addPhotos(e.target.files); e.target.value = '' }} />
+          </label>
+        )}
       </div>
 
       <div className="detail-body">

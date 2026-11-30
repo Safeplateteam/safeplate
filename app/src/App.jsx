@@ -165,7 +165,7 @@ export default function App() {
     if (!user) return <Login onDone={setUser} />
 
     const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
-    if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} />
+    if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} onChange={refresh} />
     if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} />
     if (route.name === 'my-pg') return <MyPG />
     if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />

@@ -431,3 +431,8 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .confirm-box { margin-top: 10px; padding: 12px; border: 1px solid #F3C4BE; background: #FEF3F2; border-radius: 12px; }
 .confirm-box p { margin: 0 0 10px; font-size: 14px; }
 .thumb-x.uploading { display: grid; place-items: center; background: var(--green-soft); color: var(--green); font-weight: 700; }
+
+/* add photos to a PG that isn't verified yet */
+.add-photos-btn { position: absolute; right: 14px; bottom: 54px; z-index: 5; background: #fff; color: var(--green); font-weight: 700; font-size: 14px;
+  padding: 10px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.18); cursor: pointer; }
+.add-photos-btn.busy { opacity: .8; pointer-events: none; }

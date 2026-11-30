@@ -76,6 +76,8 @@ export async function requestArea(area) {
 
 // a resident adds a PG that isn't listed yet (signed in), then rates it
 export const addPg = (pg) => rpc('resident_add_pg', { pg })
+// anyone signed in can add photos to a PG that isn't verified yet (max 5 each)
+export const addPgPhotos = (pg, urls) => rpc('add_pg_photos', { pg, urls })
 
 // PG owners (signed in with their email)
 export const owner = {
