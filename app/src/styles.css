@@ -388,3 +388,10 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .pick.add-pick b { color: var(--green-2); }
 .field-label { font-size: 14px; font-weight: 600; margin: 6px 0 2px; }
 .chips.wrap { flex-wrap: wrap; }
+
+/* website "Install app" button on the landing screen */
+.install-btn { display: flex; gap: 12px; align-items: center; width: 100%; margin-top: 10px; padding: 12px 14px; text-align: left;
+  background: var(--green-soft); border: 1.5px dashed var(--green-2); border-radius: 14px; font-size: 22px; cursor: pointer; }
+.install-btn span { display: block; font-size: 14px; }
+.install-btn b { display: block; color: var(--green); }
+.install-btn small { color: var(--muted); font-size: 12px; }
