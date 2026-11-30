@@ -45,7 +45,7 @@ function InstallApp() {
   if (isNative || isInstalled()) return null
   if (canPrompt()) return (
     <button className="install-btn" onClick={async () => { track('install_prompt'); if (await promptInstall()) track('install_done') }}>
-      📲 <span><b>Install SafePlate app</b><small>Free · no download warning · opens like an app</small></span>
+      📲 <span><b>Install SafePlate app</b><small>Free · adds SafePlate to your home screen</small></span>
     </button>
   )
   return null
