@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { admin, uploadPhoto } from '../lib/api.js'
-import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE } from '../lib/constants.js'
+import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS } from '../lib/constants.js'
 import { VerifiedBadge, Toast, timeAgo } from '../components/ui.jsx'
 import { go } from '../App.jsx'
 
@@ -13,6 +13,8 @@ export default function Admin({ pgs, refresh }) {
   const [err, setErr] = useState('')
   const [toast, setToast] = useState('')
   const [q, setQ] = useState('')
+  const [funnel, setFunnel] = useState(null)
+  useEffect(() => { if (dash) admin.ownerFunnel(pass).then(setFunnel).catch(() => {}) }, [dash]) // eslint-disable-line
 
   const load = async (p = pass) => {
     try { const d = await admin.dashboard(p); setDash(d); sessionStorage.setItem('sp_admin', p); setErr('') }
@@ -35,7 +37,14 @@ export default function Admin({ pgs, refresh }) {
     </div>
   )
 
-  if (edit) return <PgEditor pass={pass} pg={edit} onClose={async (saved) => { setEdit(null); if (saved) { await refresh(); await load(); flash('Saved ✓') } }} />
+  if (edit) return <PgEditor pass={pass} pg={edit} onClose={async (saved, id) => {
+    const lead = edit.__lead; setEdit(null)
+    if (saved) {
+      if (lead && id) { try { await admin.linkOwnerLead(pass, lead.id, id) } catch (x) { flash(x.message) } }
+      await refresh(); await load(); flash(lead ? 'Saved and linked to the owner request ✓' : 'Saved ✓')
+      if (lead) setTab('owners')
+    }
+  }} />
 
   const helpedTotal = dash.helped_yes + dash.helped_no
   const allTags = Object.entries(dash.issue_counts || {}).sort((a, b) => b[1] - a[1])
@@ -63,6 +72,16 @@ export default function Admin({ pgs, refresh }) {
             <Kpi n={dash.visit_requests} l="Visit requests" />
             <Kpi n={dash.pgs_verified} l={`Verified PGs (of ${dash.pgs_total})`} />
           </div>
+          {funnel && (
+            <>
+              <h3>PG owner funnel</h3>
+              <div className="funnel">
+                {[['Tapped "Own a PG?"', funnel.clicked], ['Started form', funnel.started], ['Sent request', funnel.submitted], ['Added details', funnel.details], ['Verified', funnel.verified]].map(([l, n], i, arr) => (
+                  <div key={l} className="funnel-row"><span>{l}</span><div className="bar"><div className="bar-fill" style={{ width: (arr[0][1] ? 100 * n / Math.max(...arr.map(a => a[1])) : 0) + '%', background: '#93370D' }} /></div><b>{n}</b></div>
+                ))}
+              </div>
+            </>
+          )}
           <h3>Problems reported by residents</h3>
           {issues.length === 0 && <p className="muted">No reviews yet.</p>}
           {issues.map(([k, n]) => (
@@ -94,7 +113,7 @@ export default function Admin({ pgs, refresh }) {
       )}
 
       {tab === 'areas' && <Areas pass={pass} flash={flash} />}
-      {tab === 'owners' && <Owners pass={pass} flash={flash} />}
+      {tab === 'owners' && <Owners pass={pass} flash={flash} pgs={pgs} onEdit={setEdit} />}
 
       {tab === 'reviews' && (
         <div className="pad">
@@ -130,25 +149,50 @@ export default function Admin({ pgs, refresh }) {
   )
 }
 
-function Owners({ pass, flash }) {
+function Owners({ pass, flash, pgs, onEdit }) {
   const [leads, setLeads] = useState(null)
+  const [show, setShow] = useState('open')
   const load = () => admin.ownerLeads(pass).then(setLeads).catch(e => flash(e.message))
   useEffect(() => { load() }, []) // eslint-disable-line
   const set = async (l, st) => { await admin.setOwnerLead(pass, l.id, st); load() }
+  // open the PG editor pre-filled from the request (existing Google listing or a new PG)
+  const openEditor = (l) => {
+    const base = (l.pg_id && pgs?.find(p => p.id === l.pg_id)) || { name: l.pg_name, address: l.area, sector: (String(l.area || '').match(/\d{1,3}/) || [])[0], amenities: [], photos: [], audit_checklist: {} }
+    onEdit({ ...base, verified: true,
+      rent_min: base.rent_min ?? l.rent_min, rent_max: base.rent_max ?? l.rent_max, gender: base.gender || l.gender, meals: base.meals || l.meals,
+      amenities: [...new Set([...(base.amenities || []), ...(l.amenities || [])])],
+      photos: [...(l.photos || []), ...(base.photos || [])].slice(0, 10),
+      audit_checklist: base.audit_checklist || {}, __lead: l })
+  }
   if (!leads) return <div className="pad muted">Loading…</div>
+  const open = leads.filter(l => !['verified', 'rejected'].includes(l.status))
+  const list = show === 'open' ? open : leads
+  const wa = (l) => `https://wa.me/91${l.phone}?text=${encodeURIComponent(`Hi ${l.owner_name}, this is the SafePlate team about verifying ${l.pg_name}. When can we visit? (You chose: ${l.visit_time || 'any time'})`)}`
   return (
     <div className="pad">
-      <p className="muted small">PG owners who asked to get verified. Call them, visit the PG, then add it in the PGs tab and mark it Verified.</p>
-      {leads.length === 0 && <p className="muted">No owner requests yet.</p>}
-      {leads.map(l => (
-        <div key={l.id} className="admin-review">
+      <div className="tabs-mini">
+        <button className={show === 'open' ? 'on' : ''} onClick={() => setShow('open')}>Open ({open.length})</button>
+        <button className={show === 'all' ? 'on' : ''} onClick={() => setShow('all')}>All ({leads.length})</button>
+      </div>
+      {list.length === 0 && <p className="muted">No owner requests here.</p>}
+      {list.map(l => (
+        <div key={l.id} className="admin-review owner-lead">
           <div className="row-between"><b>{l.pg_name}</b><small>{timeAgo(l.created_at)}</small></div>
-          <div>{l.owner_name} · <a href={'tel:' + l.phone}>{l.phone}</a></div>
-          <div className="small muted">{[l.area, l.beds && l.beds + ' beds', l.message].filter(Boolean).join(' · ')}</div>
+          <div className="small">{l.claimed_name ? <>🔗 Claimed listing: <b>{l.claimed_name}</b></> : '🆕 New PG (not on SafePlate yet)'}{l.area ? ' · ' + l.area : ''}{l.beds ? ' · ' + l.beds + ' beds' : ''}</div>
+          <div>{l.owner_name} · <a href={'tel:' + l.phone}>{l.phone}</a>{l.email ? <small className="muted"> · {l.email}</small> : null}</div>
+          <div className="small muted">
+            {[l.visit_time && 'Visit: ' + l.visit_time, l.rent_min && `₹${l.rent_min}–${l.rent_max || l.rent_min}`, l.gender, l.meals, (l.amenities || []).length && l.amenities.length + ' amenities', l.message].filter(Boolean).join(' · ')}
+          </div>
+          {l.photos?.length > 0 && <div className="thumbs">{l.photos.map(u => <img key={u} src={u} alt="" />)}</div>}
           <div className="chips wrap" style={{ marginTop: 8 }}>
-            {['new', 'contacted', 'onboarded', 'rejected'].map(st => (
-              <button key={st} className={'chip small' + (l.status === st ? ' on' : '')} onClick={() => set(l, st)}>{st}</button>
+            {OWNER_STEPS.map(([st, label]) => (
+              <button key={st} className={'chip small' + (l.status === st ? ' on' : '')} onClick={() => set(l, st)}>{label.replace(' ✓', '')}</button>
             ))}
+            <button className={'chip small' + (l.status === 'rejected' ? ' on bad' : '')} onClick={() => set(l, 'rejected')}>Rejected</button>
+          </div>
+          <div className="admin-actions" style={{ marginTop: 8 }}>
+            <a className="btn btn-small btn-wa" href={wa(l)} target="_blank" rel="noreferrer">WhatsApp</a>
+            <button className="btn btn-small btn-primary" onClick={() => openEditor(l)}>{l.pg_verified ? 'Edit listing' : 'Audit & verify listing'}</button>
           </div>
         </div>
       ))}
@@ -222,8 +266,8 @@ function PgEditor({ pass, pg, onClose }) {
     e.preventDefault(); setBusy(true); setErr('')
     const out = { ...p }
     ;['lat', 'lng', 'rent_min', 'rent_max', ...PILLARS.map(x => 'audit_' + x.key)].forEach(k => { out[k] = out[k] === '' || out[k] == null ? null : Number(out[k]) })
-    ;['score', 'created_at', 'verified_at', 'source', 'web_rating', 'web_review_count', 'ext_ref'].forEach(k => delete out[k])
-    try { await admin.savePg(pass, out); onClose(true) } catch (x) { setErr(x.message) } finally { setBusy(false) }
+    ;['score', 'created_at', 'verified_at', 'source', 'web_rating', 'web_review_count', 'ext_ref', '__lead', 'dist'].forEach(k => delete out[k])
+    try { const id = await admin.savePg(pass, out); onClose(true, id) } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
   return (

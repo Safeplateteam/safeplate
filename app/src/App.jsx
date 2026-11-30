@@ -11,6 +11,8 @@ import PGDetail from './pages/PGDetail.jsx'
 import ReviewForm from './pages/ReviewForm.jsx'
 import Admin from './pages/Admin.jsx'
 import Poster from './pages/Poster.jsx'
+import Owner from './pages/Owner.jsx'
+import MyPG from './pages/MyPG.jsx'
 
 // tiny hash router: #/  #/pg/:id  #/review/:id?code=  #/admin  #/poster/:id
 function parse() {
@@ -50,7 +52,6 @@ export default function App() {
   const [route, setRoute] = useState(parse())
   const [pgs, setPgs] = useState(null)
   const [err, setErr] = useState(null)
-  const [openOwner, setOpenOwner] = useState(false)
   const [user, setUser] = useState(undefined) // undefined = checking, null = signed out
   useEffect(() => { currentUser().then(setUser) }, [])
 
@@ -59,7 +60,7 @@ export default function App() {
     track('persona', null, { persona })
     setEntered(true)
     if (persona === 'resident') go('/review')
-    else { go('/'); if (persona === 'owner') setOpenOwner(true) }
+    else go(persona === 'owner' ? '/owner' : '/')
   }
 
   const refresh = useCallback(() => loadPgs().then(setPgs).catch(e => setErr(e.message)), [])
@@ -111,7 +112,8 @@ export default function App() {
 
   const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
   if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} />
+  if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} />
+  if (route.name === 'my-pg') return <MyPG />
   if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />
-  return <Home pgs={pgs} err={err} user={user} openOwner={openOwner} onOwnerShown={() => setOpenOwner(false)}
-    onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
+  return <Home pgs={pgs} err={err} user={user} onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
 }

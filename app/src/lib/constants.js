@@ -56,3 +56,13 @@ export const scoreColor = (s) => (s == null ? '#98A2B3' : s >= 4 ? '#0E7C66' : s
 export const rupees = (n) => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN'))
 export const rentText = (p) =>
   p.rent_min ? (p.rent_max && p.rent_max !== p.rent_min ? `${rupees(p.rent_min)}–${rupees(p.rent_max)}` : rupees(p.rent_min)) + '/mo' : null
+
+// owner request progress (shown to owners and the team)
+export const OWNER_STEPS = [
+  ['new', 'Request received', 'We have your details.'],
+  ['contacted', 'Call done', 'Our team has spoken with you.'],
+  ['visit_scheduled', 'Visit scheduled', 'We will check kitchen, water, hygiene and security.'],
+  ['verified', 'Verified ✓', 'Your PG shows the SafePlate badge and appears first.'],
+]
+export const VISIT_TIMES = ['Weekday morning', 'Weekday evening', 'Weekend']
+export const DEMAND_MIN = 20 // only show "people searching your area" once numbers are meaningful

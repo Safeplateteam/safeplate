@@ -1,0 +1,239 @@
+import React, { useEffect, useMemo, useState } from 'react'
+import { owner, uploadPhoto, track } from '../lib/api.js'
+import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MIN } from '../lib/constants.js'
+import { VerifiedBadge, Toast } from '../components/ui.jsx'
+import { go, goBack } from '../App.jsx'
+
+// PG owner flow: intro → find your PG (claim) → contact → optional details → done
+const SAVE = 'sp_owner_flow'
+const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner_name: '', phone: '', visit_time: '', pg_name: '', area: '', beds: '' },
+  d: { rent_min: '', rent_max: '', gender: '', meals: '', amenities: [], photos: [] } }
+
+export default function Owner({ pgs, query }) {
+  const [f, setF] = useState(() => {
+    // resume an unfinished flow (e.g. Android closed the app) or jump to details from "My PG"
+    if (query?.lead) return { ...blank, step: 'details', lead: query.lead }
+    try { const s = JSON.parse(localStorage.getItem(SAVE) || 'null'); if (s && Date.now() - s.at < 86400000 && s.step !== 'done') return s } catch {}
+    return blank
+  })
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [toast, setToast] = useState('')
+  const [demand, setDemand] = useState(null)
+  const [mine, setMine] = useState([])
+
+  useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify({ ...f, at: Date.now() })) } catch {} }, [f])
+  useEffect(() => { track('owner_open'); owner.myLeads().then(setMine).catch(() => {}) }, [])
+  useEffect(() => { window.scrollTo(0, 0); setErr('') }, [f.step])
+
+  const pg = useMemo(() => (f.pg_id && pgs ? pgs.find(p => p.id === f.pg_id) : null), [f.pg_id, pgs])
+  const sector = pg?.sector || (f.c.area.match(/\d{1,3}/) || [])[0]
+  useEffect(() => { if (sector) owner.demand(sector).then(setDemand).catch(() => {}) }, [sector])
+
+  const set = (patch) => setF(x => ({ ...x, ...patch }))
+  const setC = (k, v) => setF(x => ({ ...x, c: { ...x.c, [k]: v } }))
+  const setD = (k, v) => setF(x => ({ ...x, d: { ...x.d, [k]: v } }))
+
+  const results = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    if (!pgs || t.length < 2) return []
+    const sec = t.match(/^(?:sector\s*|sec\s*)?(\d{1,3})$/)
+    return pgs.filter(p => sec ? p.sector === sec[1] : [p.name, p.address].join(' ').toLowerCase().includes(t)).slice(0, 25)
+  }, [q, pgs])
+
+  const submitContact = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    const phone = f.c.phone.replace(/\D/g, '').slice(-10)
+    if (!/^[6-9]\d{9}$/.test(phone)) { setErr('Please enter a valid 10-digit mobile number.'); setBusy(false); return }
+    if (!f.c.visit_time) { setErr('Please pick a good time for our visit.'); setBusy(false); return }
+    try {
+      const id = await owner.submit({
+        owner_name: f.c.owner_name, phone, visit_time: f.c.visit_time, pg_id: f.pg_id || '',
+        pg_name: pg ? pg.name : f.c.pg_name, area: pg ? (pg.sector ? 'Sector ' + pg.sector : pg.address) : f.c.area, beds: f.c.beds,
+      })
+      track('owner_submit', f.pg_id, { claimed: !!f.pg_id })
+      set({ lead: id, step: 'details' })
+    } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+
+  const submitDetails = async () => {
+    setBusy(true); setErr('')
+    try {
+      await owner.submit({ id: f.lead, ...f.d })
+      track('owner_details', f.pg_id, { photos: f.d.photos.length })
+      set({ step: 'done' })
+    } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+
+  const addPhotos = async (files) => {
+    for (const file of [...files].slice(0, 5 - f.d.photos.length)) {
+      try { const u = await uploadPhoto(file, 'owners'); setF(x => ({ ...x, d: { ...x.d, photos: [...x.d.photos, u] } })) } catch (x) { setErr(x.message) }
+    }
+  }
+
+  const header = (title, back) => (
+    <header className="top simple"><button className="icon-btn" onClick={back}>‹</button><b>{title}</b><span /></header>
+  )
+  const showDemand = demand && demand.views + demand.visits >= DEMAND_MIN
+
+  // ── 1. Intro ──
+  if (f.step === 'intro') return (
+    <div className="page owner">
+      {header('For PG owners', () => goBack('/'))}
+      <div className="pad">
+        <div className="owner-hero">
+          <VerifiedBadge />
+          <h1>Get your PG verified by SafePlate</h1>
+          <p>People moving to Gurgaon trust verified PGs first. Show them your PG is clean, safe and serves good food.</p>
+        </div>
+        <div className="owner-perks">
+          <div>✓ <b>"Verified by SafePlate"</b> badge on your listing</div>
+          <div>✓ Shown <b>first</b>, above unverified PGs</div>
+          <div>✓ Visit requests from people moving to Gurgaon</div>
+          <div>✓ Real resident ratings that build trust</div>
+          <div className="free">Free during our pilot</div>
+        </div>
+        <h3 className="mt">What our team checks on the visit</h3>
+        <ul className="checklist">{CHECKLIST.map(([k, l]) => <li key={k} className="ok">☑ {l}</li>)}</ul>
+        <p className="muted small">Our team visits once (about 20 minutes). We never charge for verification during the pilot and owners cannot edit or remove resident reviews.</p>
+        <button className="btn btn-primary btn-block btn-lg" onClick={() => { set({ step: 'find' }); track('owner_form_start') }}>Find your PG</button>
+        {mine.length > 0 && <button className="btn btn-ghost btn-block" onClick={() => go('/my-pg')}>Already applied? See your status ({mine.length})</button>}
+      </div>
+    </div>
+  )
+
+  // ── 2. Find your PG ──
+  if (f.step === 'find') return (
+    <div className="page owner">
+      {header('Find your PG', () => set({ step: 'intro' }))}
+      <div className="pad">
+        <Progress at={1} />
+        <p className="muted">Your PG may already be on SafePlate. Search by name or sector.</p>
+        <input className="input" autoFocus placeholder="PG name or sector, e.g. 30" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="pick-list">
+          {results.map(p => (
+            <div key={p.id} className="pick row-between">
+              <div><b>{p.name}</b><small>{p.sector ? 'Sector ' + p.sector : ''}{p.address ? ' · ' + p.address.split(',').slice(0, 2).join(',') : ''}</small></div>
+              {p.verified ? <span className="badge badge-sm badge-muted">Verified</span>
+                : <button className="btn btn-small btn-primary" onClick={() => { set({ pg_id: p.id, isNew: false, step: 'contact' }); track('owner_claim', p.id) }}>This is my PG</button>}
+            </div>
+          ))}
+          {q.trim().length >= 2 && results.length === 0 && <p className="muted small">No match. You can add it as a new PG.</p>}
+        </div>
+        <button className="btn btn-outline btn-block" onClick={() => set({ pg_id: null, isNew: true, step: 'contact' })}>My PG isn't listed, add it</button>
+      </div>
+    </div>
+  )
+
+  // ── 3. Contact (required) ──
+  if (f.step === 'contact') return (
+    <div className="page owner">
+      {header('Your details', () => set({ step: 'find' }))}
+      <form className="pad form" onSubmit={submitContact}>
+        <Progress at={2} />
+        {pg ? (
+          <div className="claimed"><small>Your PG</small><b>{pg.name}</b><span>{pg.sector ? 'Sector ' + pg.sector : pg.address}</span></div>
+        ) : (
+          <>
+            <label>PG name<input className="input" required maxLength={100} value={f.c.pg_name} onChange={e => setC('pg_name', e.target.value)} /></label>
+            <div className="two">
+              <label>Area / sector<input className="input" required maxLength={120} placeholder="e.g. Sector 30" value={f.c.area} onChange={e => setC('area', e.target.value)} /></label>
+              <label>No. of beds<input className="input" inputMode="numeric" maxLength={4} value={f.c.beds} onChange={e => setC('beds', e.target.value.replace(/\D/g, ''))} /></label>
+            </div>
+          </>
+        )}
+        {showDemand && (
+          <div className="demand">📈 In Sector {sector} this week: <b>{demand.views}</b> PG views and <b>{demand.visits}</b> visit requests on SafePlate.</div>
+        )}
+        <label>Your name<input className="input" required maxLength={60} value={f.c.owner_name} onChange={e => setC('owner_name', e.target.value)} /></label>
+        <label>Mobile number<input className="input" required inputMode="numeric" placeholder="10-digit mobile" value={f.c.phone} onChange={e => setC('phone', e.target.value)} />
+          <small className="muted">Only the SafePlate team sees this.</small></label>
+        <div className="field">
+          <span className="field-label">Best time for our visit</span>
+          <div className="chips wrap">{VISIT_TIMES.map(t => (
+            <button type="button" key={t} className={'chip' + (f.c.visit_time === t ? ' on' : '')} onClick={() => setC('visit_time', t)}>{t}</button>
+          ))}</div>
+        </div>
+        {err && <div className="notice error">{err}</div>}
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Sending…' : 'Request verification visit'}</button>
+      </form>
+    </div>
+  )
+
+  // ── 4. Details (optional, speeds up the visit) ──
+  if (f.step === 'details') return (
+    <div className="page owner">
+      {header('PG details (optional)', () => go('/my-pg'))}
+      <div className="pad form">
+        <Progress at={3} />
+        <div className="notice ok small">✓ Request sent! Add a few details now and our visit will be quicker. You can skip this.</div>
+        <div className="two">
+          <label>Rent from (₹/month)<input className="input" inputMode="numeric" value={f.d.rent_min} onChange={e => setD('rent_min', e.target.value.replace(/\D/g, ''))} /></label>
+          <label>Rent up to (₹/month)<input className="input" inputMode="numeric" value={f.d.rent_max} onChange={e => setD('rent_max', e.target.value.replace(/\D/g, ''))} /></label>
+        </div>
+        <div className="field"><span className="field-label">For</span>
+          <div className="chips wrap">{Object.entries(GENDER_LABEL).map(([k, l]) => (
+            <button type="button" key={k} className={'chip' + (f.d.gender === k ? ' on' : '')} onClick={() => setD('gender', k)}>{l}</button>
+          ))}</div>
+        </div>
+        <label>Meals
+          <select className="input" value={f.d.meals} onChange={e => setD('meals', e.target.value)}>
+            <option value="">Select</option><option>Breakfast + Dinner</option><option>All 3 meals</option><option>Dinner only</option><option>No meals</option>
+          </select>
+        </label>
+        <div className="field"><span className="field-label">Amenities</span>
+          <div className="chips wrap">{AMENITIES.map(([k, l]) => (
+            <button type="button" key={k} className={'chip small' + (f.d.amenities.includes(k) ? ' on' : '')}
+              onClick={() => setD('amenities', f.d.amenities.includes(k) ? f.d.amenities.filter(a => a !== k) : [...f.d.amenities, k])}>{l}</button>
+          ))}</div>
+        </div>
+        <div className="photo-pick">
+          <b>Photos (up to 5)</b><small>Room, kitchen, food, building. Real photos only.</small>
+          <div className="thumbs">
+            {f.d.photos.map(u => <div key={u} className="thumb-x"><img src={u} alt="" /><button type="button" onClick={() => setD('photos', f.d.photos.filter(x => x !== u))}>✕</button></div>)}
+            {f.d.photos.length < 5 && <label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => addPhotos(e.target.files)} /></label>}
+          </div>
+        </div>
+        {err && <div className="notice error">{err}</div>}
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy} onClick={submitDetails}>{busy ? 'Saving…' : 'Save details'}</button>
+        <button className="btn btn-ghost btn-block" onClick={() => set({ step: 'done' })}>Skip for now</button>
+      </div>
+      <Toast msg={toast} />
+    </div>
+  )
+
+  // ── 5. Done ──
+  return (
+    <div className="page center">
+      <div className="done">
+        <div className="done-icon">🎉</div>
+        <h2>Thank you!</h2>
+        <p>The SafePlate team will call you within 2 days to schedule the visit.</p>
+        <Tracker status="new" />
+        <button className="btn btn-primary btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/my-pg') }}>See my PG status</button>
+        <button className="btn btn-ghost btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/') }}>Back to home</button>
+      </div>
+    </div>
+  )
+}
+
+function Progress({ at }) {
+  return (
+    <div className="steps">
+      {['Find PG', 'Your details', 'PG details'].map((l, i) => <div key={l} className={i + 1 <= at ? 'on' : ''}><i>{i + 1}</i>{l}</div>)}
+    </div>
+  )
+}
+
+export function Tracker({ status }) {
+  if (status === 'rejected') return <div className="notice error small">Not approved this time. Our team will tell you why on call.</div>
+  const idx = OWNER_STEPS.findIndex(s => s[0] === status)
+  return (
+    <ol className="tracker">
+      {OWNER_STEPS.map(([k, l, d], i) => (
+        <li key={k} className={i < idx ? 'done' : i === idx ? 'now' : ''}><b>{l}</b><small>{d}</small></li>
+      ))}
+    </ol>
+  )
+}

@@ -74,9 +74,11 @@ export async function requestArea(area) {
   return data
 }
 
-export async function ownerLead(v) {
-  const { error } = await sb.from('owner_leads').insert(v)
-  if (error) throw new Error(friendly(error.message))
+// PG owners (signed in with their email)
+export const owner = {
+  submit: (lead) => rpc('owner_submit', { lead }),
+  myLeads: () => rpc('owner_my_leads', {}),
+  demand: (sec) => rpc('area_demand', { sec }),
 }
 
 export async function requestVisit(v) {
@@ -105,6 +107,8 @@ export const admin = {
   areas: (pass) => rpc('admin_areas', { pass }),
   ownerLeads: (pass) => rpc('admin_owner_leads', { pass }),
   setOwnerLead: (pass, lead_id, new_status) => rpc('admin_set_owner_lead', { pass, lead_id, new_status }),
+  linkOwnerLead: (pass, lead_id, pg) => rpc('admin_link_owner_lead', { pass, lead_id, pg }),
+  ownerFunnel: (pass) => rpc('admin_owner_funnel', { pass }),
   setArea: (pass, area_id, new_status, new_priority = null) => rpc('admin_set_area', { pass, area_id, new_status, new_priority }),
   addArea: (pass, area, prio = 10) => rpc('admin_add_area', { pass, area, prio }),
 }
@@ -127,6 +131,9 @@ export function track(event, pg_id = null, meta = {}) {
 }
 
 function friendly(msg = '') {
+  if (msg.includes('owner_leads_phone_check')) return 'Please enter a valid 10-digit Indian mobile number.'
+  if (msg.includes('owner_name_check')) return 'Please enter your name.'
+  if (msg.includes('pg_name_check')) return 'Please enter the PG name.'
   if (msg.includes('phone_check')) return 'Please enter a valid 10-digit Indian mobile number.'
   if (msg.includes('name_check')) return 'Please enter your name (2–40 characters).'
   if (msg.includes('already reviewed')) return 'You have already reviewed this PG.'
