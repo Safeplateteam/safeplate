@@ -5,6 +5,9 @@
 import { Capacitor } from '@capacitor/core'
 
 const WEB = !Capacitor.isNativePlatform()
+// Chrome skips (on back) pages that add history entries without a recent tap, which can make the back
+// button jump out of the site. So we only add entries right after a tap.
+export const tapped = () => !navigator.userActivation || navigator.userActivation.isActive
 const stack = []
 let seq = 0
 let skip = 0
@@ -13,7 +16,8 @@ const dropping = new Set()
 export function pushBack(fn) {
   const entry = { fn, id: ++seq }
   stack.push(entry)
-  if (WEB) {
+  if (WEB && (tapped() || dropping.has(window.history.state?.spLayer))) {
+    entry.inHistory = true
     const st = { d: window.history.state?.d || 0, spLayer: entry.id }
     // a layer that closed a moment ago still owns the current entry → take it over instead of stacking
     if (dropping.has(window.history.state?.spLayer)) window.history.replaceState(st, '', window.location.href)
@@ -24,7 +28,7 @@ export function pushBack(fn) {
     if (i < 0) return                       // already closed by the back button
     stack.splice(i, 1)
     // closed from the UI: drop its history entry too (unless the user already navigated on)
-    if (!WEB) return
+    if (!WEB || !entry.inHistory) return
     dropping.add(entry.id)
     queueMicrotask(() => {
       dropping.delete(entry.id)

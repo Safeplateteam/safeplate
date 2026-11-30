@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { loadPgs, track, currentUser, signOutEmail } from './lib/api.js'
-import { popBack, consumeSkip } from './lib/back.js'
+import { popBack, consumeSkip, tapped } from './lib/back.js'
 import { checkApkUpdate, skipBuild, APK_URL } from './lib/update.js'
 import Login from './components/Login.jsx'
 import Landing from './components/Landing.jsx'
@@ -37,7 +37,7 @@ export const go = (to, opts = {}) => {
   if (window.location.hash === '#' + to) return
   const d = window.history.state?.d || 0
   if (d > 0 && trail[d - 1] === '#' + to) { window.history.back(); return }   // A → B → A becomes "back"
-  if (opts.replace) window.history.replaceState({ d }, '', '#' + to)
+  if (opts.replace || !tapped()) window.history.replaceState({ d }, '', '#' + to)
   else window.history.pushState({ d: d + 1 }, '', '#' + to)
   remember(true)
   notify()
@@ -72,10 +72,11 @@ export default function App() {
     const st = window.history.state || {}
     if (st.spLanding) return false             // page reloaded on the landing entry
     if (st.d != null) return true              // page reloaded inside the app
-    if (parse().name === 'review') { stackOnLanding(window.location.hash); return true }
+    // (no history entries are added at page load: Chrome would then skip the whole site on back)
+    if (parse().name === 'review') { window.history.replaceState({ d: 0 }, '', window.location.hash); return true }
     const spot = recentSpot()
     if (spot && (!window.location.hash || window.location.hash === '#/')) {
-      stackOnLanding(spot && spot !== '#' ? spot : '#/')
+      window.history.replaceState({ d: 0 }, '', spot && spot !== '#' ? spot : '#/')
       return true
     }
     return false

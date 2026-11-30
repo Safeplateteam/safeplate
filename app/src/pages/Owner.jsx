@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { owner, uploadPhoto, track } from '../lib/api.js'
 import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MIN } from '../lib/constants.js'
 import { VerifiedBadge, Toast } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
-import { pushBack } from '../lib/back.js'
 import LocationPicker, { sectorOf } from '../components/LocationPicker.jsx'
 
 // PG owner flow: intro → find your PG (claim) → contact → optional details → done
@@ -12,6 +11,15 @@ const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner
   d: { rent_min: '', rent_max: '', gender: '', meals: '', amenities: [], photos: [] } }
 
 export default function Owner({ pgs, query }) {
+  // Back into a form step of a request that was already sent → skip it (handled in an effect below)
+  const [stale] = useState(() => {
+    if (query?.lead || !window.history.state?.ownerStep) return false
+    try {
+      const s = JSON.parse(localStorage.getItem(SAVE) || 'null')
+      return !(s && Date.now() - s.at < 86400000 && ['intro', 'find', 'contact'].includes(s.step))
+    } catch { return true }
+  })
+  useEffect(() => { if (stale) window.history.back() }, [stale])
   const [f, setF] = useState(() => {
     // resume an unfinished flow (e.g. Android closed the app) or jump to details from "My PG"
     if (query?.lead) return { ...blank, step: 'details', lead: query.lead }
@@ -27,14 +35,33 @@ export default function Owner({ pgs, query }) {
   const [mine, setMine] = useState([])
   const [picking, setPicking] = useState(false)
 
-  useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify({ ...f, at: Date.now() })) } catch {} }, [f])
+  useEffect(() => { if (!stale) try { localStorage.setItem(SAVE, JSON.stringify({ ...f, at: Date.now() })) } catch {} }, [f]) // eslint-disable-line
   useEffect(() => { track('owner_open'); owner.myLeads().then(setMine).catch(() => {}) }, [])
   useEffect(() => { window.scrollTo(0, 0); setErr('') }, [f.step])
-  // phone / browser back inside the form goes to the previous step
+  // Steps live in browser history (added only when the owner taps, never on their own — Chrome skips
+  // pages that add history without a tap), so the phone / browser back button walks back step by step.
+  const fRef = useRef(f); fRef.current = f
+  const goStep = (step, patch = {}) => {
+    window.history.pushState({ ...(window.history.state || {}), ownerStep: step }, '', window.location.href)
+    setF(x => ({ ...x, ...patch, step }))
+  }
+  const replaceStep = (step, patch = {}) => {
+    window.history.replaceState({ ...(window.history.state || {}), ownerStep: step }, '', window.location.href)
+    setF(x => ({ ...x, ...patch, step }))
+  }
   useEffect(() => {
-    const prev = { find: 'intro', contact: 'find' }[f.step]
-    return prev ? pushBack(() => setF(x => ({ ...x, step: prev }))) : undefined
-  }, [f.step])
+    window.history.replaceState({ ...(window.history.state || {}), ownerStep: fRef.current.step }, '', window.location.href)
+    const onPop = (e) => {
+      if (!window.location.hash.startsWith('#/owner')) return          // leaving the owner screen
+      if (stale) { window.history.back(); return }                       // still skipping old form steps
+      const step = e.state?.ownerStep || 'intro'
+      // once the request is sent, back skips the form steps and leaves the flow
+      if (fRef.current.lead && ['intro', 'find', 'contact'].includes(step)) { window.history.back(); return }
+      setF(x => ({ ...x, step }))
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   // leave the flow for "My PG": back if we came from there, otherwise replace this screen
   const toMyPg = () => { try { localStorage.removeItem(SAVE) } catch {} query?.lead ? goBack('/my-pg') : go('/my-pg', { replace: true }) }
 
@@ -66,7 +93,7 @@ export default function Owner({ pgs, query }) {
         message: !pg && f.c.loc ? `📍 ${f.c.loc.address} · ${f.c.loc.lat},${f.c.loc.lng}` : '',
       })
       track('owner_submit', f.pg_id, { claimed: !!f.pg_id })
-      set({ lead: id, step: 'details' })
+      replaceStep('details', { lead: id })
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
@@ -75,7 +102,7 @@ export default function Owner({ pgs, query }) {
     try {
       await owner.submit({ id: f.lead, ...f.d })
       track('owner_details', f.pg_id, { photos: f.d.photos.length })
-      set({ step: 'done' })
+      replaceStep('done')
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
@@ -89,6 +116,8 @@ export default function Owner({ pgs, query }) {
     <header className="top simple"><button className="icon-btn" onClick={back}>‹</button><b>{title}</b><span /></header>
   )
   const showDemand = demand && demand.views + demand.visits >= DEMAND_MIN
+
+  if (stale) return <div className="page" />
 
   // ── 1. Intro ──
   if (f.step === 'intro') return (
@@ -110,7 +139,7 @@ export default function Owner({ pgs, query }) {
         <h3 className="mt">What our team checks on the visit</h3>
         <ul className="checklist">{CHECKLIST.map(([k, l]) => <li key={k} className="ok">☑ {l}</li>)}</ul>
         <p className="muted small">Our team visits once (about 20 minutes). We never charge for verification during the pilot and owners cannot edit or remove resident reviews.</p>
-        <button className="btn btn-primary btn-block btn-lg" onClick={() => { set({ step: 'find' }); track('owner_form_start') }}>Find your PG</button>
+        <button className="btn btn-primary btn-block btn-lg" onClick={() => { goStep('find'); track('owner_form_start') }}>Find your PG</button>
         {mine.length > 0 && <button className="btn btn-ghost btn-block" onClick={() => go('/my-pg')}>Already applied? See your status ({mine.length})</button>}
       </div>
     </div>
@@ -119,7 +148,7 @@ export default function Owner({ pgs, query }) {
   // ── 2. Find your PG ──
   if (f.step === 'find') return (
     <div className="page owner">
-      {header('Find your PG', () => set({ step: 'intro' }))}
+      {header('Find your PG', () => window.history.back())}
       <div className="pad">
         <Progress at={1} />
         <p className="muted">Your PG may already be on SafePlate. Search by name or sector.</p>
@@ -129,12 +158,12 @@ export default function Owner({ pgs, query }) {
             <div key={p.id} className="pick row-between">
               <div><b>{p.name}</b><small>{p.sector ? 'Sector ' + p.sector : ''}{p.address ? ' · ' + p.address.split(',').slice(0, 2).join(',') : ''}</small></div>
               {p.verified ? <span className="badge badge-sm badge-muted">Verified</span>
-                : <button className="btn btn-small btn-primary" onClick={() => { set({ pg_id: p.id, isNew: false, step: 'contact' }); track('owner_claim', p.id) }}>This is my PG</button>}
+                : <button className="btn btn-small btn-primary" onClick={() => { goStep('contact', { pg_id: p.id, isNew: false }); track('owner_claim', p.id) }}>This is my PG</button>}
             </div>
           ))}
           {q.trim().length >= 2 && results.length === 0 && <p className="muted small">No match. You can add it as a new PG.</p>}
         </div>
-        <button className="btn btn-outline btn-block" onClick={() => set({ pg_id: null, isNew: true, step: 'contact' })}>My PG isn't listed, add it</button>
+        <button className="btn btn-outline btn-block" onClick={() => goStep('contact', { pg_id: null, isNew: true })}>My PG isn't listed, add it</button>
       </div>
     </div>
   )
@@ -148,7 +177,7 @@ export default function Owner({ pgs, query }) {
   )
   if (f.step === 'contact') return (
     <div className="page owner">
-      {header('Your details', () => set({ step: 'find' }))}
+      {header('Your details', () => window.history.back())}
       <form className="pad form" onSubmit={submitContact}>
         <Progress at={2} />
         {pg ? (
@@ -220,7 +249,7 @@ export default function Owner({ pgs, query }) {
         </div>
         {err && <div className="notice error">{err}</div>}
         <button className="btn btn-primary btn-block btn-lg" disabled={busy} onClick={submitDetails}>{busy ? 'Saving…' : 'Save details'}</button>
-        <button className="btn btn-ghost btn-block" onClick={() => set({ step: 'done' })}>Skip for now</button>
+        <button className="btn btn-ghost btn-block" onClick={() => replaceStep('done')}>Skip for now</button>
       </div>
       <Toast msg={toast} />
     </div>
