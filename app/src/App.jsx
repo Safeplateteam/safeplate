@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { App as NativeApp } from '@capacitor/app'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { loadPgs, track, currentUser, signOutEmail } from './lib/api.js'
-import { popBack } from './lib/back.js'
+import { popBack, consumeSkip } from './lib/back.js'
 import Login from './components/Login.jsx'
 import Landing from './components/Landing.jsx'
 import Home from './pages/Home.jsx'
@@ -21,10 +21,23 @@ function parse() {
   const parts = path.split('/').filter(Boolean)
   return { name: parts[0] || 'home', id: parts[1], query: Object.fromEntries(new URLSearchParams(qs || '')) }
 }
-export const go = (to) => { window.location.hash = to }
-// in-app "‹" buttons: real back navigation (no new history entry), with a fallback screen
+// Every screen change is a real history entry with a depth counter (state.d), so the
+// browser / phone back button walks back through the app's screens.
+const notify = () => window.dispatchEvent(new HashChangeEvent('hashchange'))
+export const go = (to) => {
+  if (window.location.hash === '#' + to) return
+  window.history.pushState({ d: (window.history.state?.d || 0) + 1 }, '', '#' + to)
+  notify()
+}
+// in-app "‹" buttons: go back a screen if we came from inside the app, else to the fallback
 export const goBack = (fallback = '/') => {
-  if (window.history.length > 1) window.history.back(); else go(fallback)
+  if ((window.history.state?.d || 0) > 0) window.history.back()
+  else { window.history.replaceState({ d: 0 }, '', '#' + fallback); notify() }
+}
+// put the landing screen underneath the current screen in history, so back reaches it
+function stackOnLanding(hash) {
+  window.history.replaceState({ spLanding: true, d: 0 }, '', '#/')
+  window.history.pushState({ d: 1 }, '', hash)
 }
 
 // Resume where the user was if the app is reopened within this window
@@ -41,10 +54,13 @@ function recentSpot() {
 export default function App() {
   // On a fresh start: QR-poster links and recent sessions skip the landing screen
   const [entered, setEntered] = useState(() => {
-    if (parse().name === 'review') return true
+    const st = window.history.state || {}
+    if (st.spLanding) return false             // page reloaded on the landing entry
+    if (st.d != null) return true              // page reloaded inside the app
+    if (parse().name === 'review') { stackOnLanding(window.location.hash); return true }
     const spot = recentSpot()
     if (spot && (!window.location.hash || window.location.hash === '#/')) {
-      if (spot !== '#/' && spot !== '#') window.history.replaceState(null, '', spot)
+      stackOnLanding(spot && spot !== '#' ? spot : '#/')
       return true
     }
     return false
@@ -59,8 +75,8 @@ export default function App() {
     try { localStorage.setItem('sp_persona', persona) } catch {}
     track('persona', null, { persona })
     setEntered(true)
-    if (persona === 'resident') go('/review')
-    else go(persona === 'owner' ? '/owner' : '/')
+    stackOnLanding('#' + (persona === 'resident' ? '/review' : persona === 'owner' ? '/owner' : '/'))
+    setRoute(parse()); window.scrollTo(0, 0)
   }
 
   const refresh = useCallback(() => loadPgs().then(setPgs).catch(e => setErr(e.message)), [])
@@ -68,9 +84,19 @@ export default function App() {
   useEffect(() => {
     const on = () => { setRoute(parse()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', on)
+    // back / forward: close an open sheet first, skip stale sheet entries, show landing when reached
+    const onPop = (e) => {
+      if (consumeSkip()) return
+      if (popBack()) return
+      const st = e.state || {}
+      if (st.spLayer) { window.history.back(); return }
+      setEntered(!st.spLanding)
+      setRoute(parse())
+    }
+    window.addEventListener('popstate', onPop)
     refresh()
     track('app_open', null, { ua: navigator.userAgent.slice(0, 80), native: Capacitor.isNativePlatform() })
-    return () => window.removeEventListener('hashchange', on)
+    return () => { window.removeEventListener('hashchange', on); window.removeEventListener('popstate', onPop) }
   }, [refresh])
 
   // remember the current screen (not admin pages)
