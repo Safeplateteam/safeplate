@@ -81,6 +81,7 @@ export const addPg = (pg) => rpc('resident_add_pg', { pg })
 export const owner = {
   submit: (lead) => rpc('owner_submit', { lead }),
   myLeads: () => rpc('owner_my_leads', {}),
+  cancel: (id) => rpc('owner_cancel', { lead_id: id }),
   demand: (sec) => rpc('area_demand', { sec }),
 }
 

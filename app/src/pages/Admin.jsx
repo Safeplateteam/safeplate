@@ -172,7 +172,7 @@ function Owners({ pass, flash, pgs, onEdit }) {
       audit_checklist: base.audit_checklist || {}, __lead: l })
   }
   if (!leads) return <div className="pad muted">Loading…</div>
-  const open = leads.filter(l => !['verified', 'rejected'].includes(l.status))
+  const open = leads.filter(l => !['verified', 'rejected', 'cancelled'].includes(l.status))
   const list = show === 'open' ? open : leads
   const wa = (l) => `https://wa.me/91${l.phone}?text=${encodeURIComponent(`Hi ${l.owner_name}, this is the SafePlate team about verifying ${l.pg_name}. When can we visit? (You chose: ${l.visit_time || 'any time'})`)}`
   return (
@@ -184,7 +184,7 @@ function Owners({ pass, flash, pgs, onEdit }) {
       {list.length === 0 && <p className="muted">No owner requests here.</p>}
       {list.map(l => (
         <div key={l.id} className="admin-review owner-lead">
-          <div className="row-between"><b>{l.pg_name}</b><small>{timeAgo(l.created_at)}</small></div>
+          <div className="row-between"><b>{l.pg_name}{l.status === 'cancelled' && <span className="issue" style={{ marginLeft: 6 }}>Cancelled by owner</span>}</b><small>{timeAgo(l.created_at)}</small></div>
           <div className="small">{l.claimed_name ? <>🔗 Claimed listing: <b>{l.claimed_name}</b></> : '🆕 New PG (not on SafePlate yet)'}{l.area ? ' · ' + l.area : ''}{l.beds ? ' · ' + l.beds + ' beds' : ''}</div>
           <div>{l.owner_name} · <a href={'tel:' + l.phone}>{l.phone}</a>{l.email ? <small className="muted"> · {l.email}</small> : null}</div>
           <div className="small muted">

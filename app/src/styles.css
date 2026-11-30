@@ -425,3 +425,8 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 3000; display: flex; align-items: center; gap: 10px;
   background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 10px 10px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
 .update-bar span { flex: 1; display: grid; font-size: 14px; } .update-bar small { color: var(--muted); font-size: 12px; }
+
+.btn-danger { background: #B42318; color: #fff; border: 0; }
+.cancel-link { color: #B42318; }
+.confirm-box { margin-top: 10px; padding: 12px; border: 1px solid #F3C4BE; background: #FEF3F2; border-radius: 12px; }
+.confirm-box p { margin: 0 0 10px; font-size: 14px; }
