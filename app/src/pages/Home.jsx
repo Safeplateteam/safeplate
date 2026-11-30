@@ -8,7 +8,7 @@ import { OWNER_STEPS } from '../lib/constants.js'
 import { go } from '../App.jsx'
 
 const FILTERS = [
-  ['near', '📍 Near me'], ['verified', '✓ Verified only'], ['girls', 'Girls'], ['boys', 'Boys'], ['coed', 'Co-ed'],
+  ['near', '📍 Near me'], ['verified', '✓ Verified only'], ['rated', '⭐ Resident rated'], ['girls', 'Girls'], ['boys', 'Boys'], ['coed', 'Co-ed'],
   ['budget', 'Under ₹12k'], ['meals', 'Meals included'], ['top', 'Trust 4+'],
 ]
 const PAGE = 30
@@ -54,6 +54,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
     return pgs.filter(p =>
       (!t || (sectorQ ? p.sector === sectorQ[1] : [p.name, p.address, p.sector && 'sector ' + p.sector].join(' ').toLowerCase().includes(t))) &&
       (!f.has('verified') || p.verified) &&
+      (!f.has('rated') || (p.score?.review_count || 0) > 0) &&
       (!['girls', 'boys', 'coed'].some(g => f.has(g)) || f.has(p.gender)) &&
       (!f.has('budget') || (p.rent_min && p.rent_min <= 12000)) &&
       (!f.has('meals') || (p.amenities || []).includes('meals') || p.meals) &&
@@ -65,7 +66,10 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
   const conf = (p) => ((p.web_rating || 0) * (p.web_review_count || 0) + 3.5 * 8) / ((p.web_review_count || 0) + 8)
   const sorter = f.has('near') && me ? (a, b) => (a.dist ?? 99) - (b.dist ?? 99) : (a, b) => conf(b) - conf(a)
   const verified = list.filter(p => p.verified).sort(f.has('near') && me ? sorter : () => 0)
-  const others = list.filter(p => !p.verified).sort(sorter)
+  // not verified yet, but rated by residents on SafePlate → own section, best trust score first
+  const rated = list.filter(p => !p.verified && (p.score?.review_count || 0) > 0)
+    .sort(f.has('near') && me ? sorter : (a, b) => (b.score.trust_score ?? 0) - (a.score.trust_score ?? 0) || b.score.review_count - a.score.review_count)
+  const others = list.filter(p => !p.verified && !((p.score?.review_count || 0) > 0)).sort(sorter)
 
   return (
     <div className={'page home' + (view === 'map' ? ' map-mode' : '')}>
@@ -129,6 +133,15 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
               {verified.map(p => <PGCard key={p.id} pg={p} onOpen={open} />)}
             </section>
           )}
+          {rated.length > 0 && (
+            <section>
+              <div className="section-head">
+                <h2>Rated by residents <small className="count">{rated.length}</small></h2>
+                <p>Real ratings from people living there · not yet verified by the SafePlate team</p>
+              </div>
+              <div className="grid-2">{rated.map(p => <PGCard key={p.id} pg={p} onOpen={open} compact />)}</div>
+            </section>
+          )}
           {others.length > 0 && (
             <section>
               <div className="section-head">
@@ -139,7 +152,12 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
               {others.length > shown && <button className="btn btn-outline btn-block" onClick={() => setShown(shown + PAGE)}>Show more ({others.length - shown} left)</button>}
             </section>
           )}
-          {list.length === 0 && <div className="empty">No PGs match this yet.</div>}
+          {list.length === 0 && (f.has('verified') ? (
+            <div className="empty">
+              <p><b>No PG is verified by our team yet.</b><br />"Verified" means the SafePlate team visited and checked the kitchen, water, hygiene and security. Resident ratings show in "Rated by residents".</p>
+              <button className="btn btn-outline" onClick={() => { const n = new Set(f); n.delete('verified'); n.add('rated'); setF(n) }}>See PGs rated by residents</button>
+            </div>
+          ) : <div className="empty">No PGs match this yet.</div>)}
 
           <footer className="foot">
             {user && <div>Signed in as {user} · <a onClick={onSignOut}>Sign out</a></div>}

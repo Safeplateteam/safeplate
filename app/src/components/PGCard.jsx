@@ -15,7 +15,10 @@ export default function PGCard({ pg, onOpen, compact }) {
       <div className="card-body">
         <div className="card-title-row">
           <h3 className="card-title">{pg.name}</h3>
-          {!pg.verified && pg.web_rating != null && (
+          {!pg.verified && s.review_count > 0 && s.trust_score != null && (
+            <span className="web-rating resident-rating">★ {Number(s.trust_score).toFixed(1)}<small> ({s.review_count})</small></span>
+          )}
+          {!pg.verified && !(s.review_count > 0) && pg.web_rating != null && (
             <span className="web-rating">★ {Number(pg.web_rating).toFixed(1)}{pg.web_review_count ? <small> ({pg.web_review_count})</small> : null}</span>
           )}
         </div>
@@ -38,7 +41,7 @@ export default function PGCard({ pg, onOpen, compact }) {
         )}
         {pg.verified
           ? <div className="card-foot">{s.review_count ? `${s.review_count} resident review${s.review_count > 1 ? 's' : ''}` : 'Audited by the SafePlate team'}</div>
-          : <div className="card-foot muted">{pg.source === 'resident' ? 'Added by a resident' : 'Public reviews from the web'} · <span className="link">not verified by SafePlate</span></div>}
+          : <div className="card-foot muted">{s.review_count > 0 ? `${s.review_count} resident review${s.review_count > 1 ? 's' : ''}` : pg.source === 'resident' ? 'Added by a resident' : 'Public reviews from the web'} · <span className="link">not verified by SafePlate</span></div>}
       </div>
     </article>
   )

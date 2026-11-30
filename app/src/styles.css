@@ -395,3 +395,7 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .install-btn span { display: block; font-size: 14px; }
 .install-btn b { display: block; color: var(--green); }
 .install-btn small { color: var(--muted); font-size: 12px; }
+
+/* unverified PGs rated by SafePlate residents */
+.web-rating.resident-rating { color: var(--green-2); font-weight: 700; }
+.empty p { margin: 0 0 12px; line-height: 1.5; }

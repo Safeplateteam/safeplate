@@ -41,13 +41,13 @@ export default function PGDetail({ pg, loading }) {
           {pg.meals && <span>🍽️ {pg.meals}</span>}
         </div>
 
-        {pg.verified ? (
+        {(pg.verified || s.review_count > 0) && (
           <section className="block trust">
             <div className="trust-head">
               <ScorePill value={s.trust_score} big label="/5" />
               <div>
-                <h2>SafePlate Trust Score</h2>
-                <p className="muted">{s.review_count ? `From ${s.review_count} resident review${s.review_count > 1 ? 's' : ''} + our team's visit` : "From our team's on-site audit"}{pg.verified_at ? ` · verified ${timeAgo(pg.verified_at)}` : ''}</p>
+                <h2>{pg.verified ? 'SafePlate Trust Score' : 'Resident score'}</h2>
+                <p className="muted">{!pg.verified ? `From ${s.review_count} resident review${s.review_count > 1 ? 's' : ''} on SafePlate · not yet checked by our team` : s.review_count ? `From ${s.review_count} resident review${s.review_count > 1 ? 's' : ''} + our team's visit` : "From our team's on-site audit"}{pg.verified_at ? ` · verified ${timeAgo(pg.verified_at)}` : ''}</p>
               </div>
             </div>
             {PILLARS.map(p => {
@@ -69,7 +69,8 @@ export default function PGDetail({ pg, loading }) {
               )
             })}
           </section>
-        ) : (
+        )}
+        {!pg.verified && (
           <section className="block unverified-box">
             {pg.source === 'resident' ? <div className="web-big"><span>🏠</span><small>Added by a resident of this PG</small></div> : <div className="web-big">
               <span>★ {pg.web_rating != null ? Number(pg.web_rating).toFixed(1) : '–'}</span>
