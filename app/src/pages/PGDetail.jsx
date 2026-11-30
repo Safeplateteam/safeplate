@@ -71,11 +71,11 @@ export default function PGDetail({ pg, loading }) {
           </section>
         ) : (
           <section className="block unverified-box">
-            <div className="web-big">
+            {pg.source === 'resident' ? <div className="web-big"><span>🏠</span><small>Added by a resident of this PG</small></div> : <div className="web-big">
               <span>★ {pg.web_rating != null ? Number(pg.web_rating).toFixed(1) : '–'}</span>
               <small>{pg.web_review_count ? `${pg.web_review_count} public reviews from the web` : 'Public rating from the web'}</small>
-            </div>
-            <p>This PG is <b>not yet onboarded or verified by SafePlate</b>. We haven't checked its kitchen, water, hygiene or security. Ratings below are public reviews from the web.</p>
+            </div>}
+            <p>This PG is <b>not yet onboarded or verified by SafePlate</b>. We haven't checked its kitchen, water, hygiene or security.{pg.source === 'resident' ? '' : ' Ratings below are public reviews from the web.'}</p>
             {s.review_count > 0 && <p className="muted">{s.review_count} SafePlate user review{s.review_count > 1 ? 's' : ''} below.</p>}
           </section>
         )}

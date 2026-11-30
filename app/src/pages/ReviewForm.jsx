@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import { submitReview, uploadPhoto, track, EMAIL_OTP, verifiedEmail, sendEmailCode, checkEmailCode, signOutEmail } from '../lib/api.js'
+import { submitReview, addPg, uploadPhoto, track, EMAIL_OTP, verifiedEmail, sendEmailCode, checkEmailCode, signOutEmail } from '../lib/api.js'
 import { PILLARS } from '../lib/constants.js'
 import { StarsInput, VerifiedBadge } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
+import { pushBack } from '../lib/back.js'
 
 const LABELS = ['', 'Very bad', 'Bad', 'Okay', 'Good', 'Excellent']
 
 export default function ReviewForm({ pg, pgs, code, onDone }) {
-  const [pick, setPick] = useState('')
   const [r, setR] = useState({ food: 0, hygiene: 0, amenities: 0, security: 0, issues: [], comment: '', name: '', phone: '', months_stayed: '', notes: {} })
   const [photos, setPhotos] = useState([])
   const [busy, setBusy] = useState(false)
@@ -34,27 +34,8 @@ export default function ReviewForm({ pg, pgs, code, onDone }) {
     try { localStorage.setItem(draftKey, JSON.stringify({ r, photos, at: Date.now() })) } catch {}
   }, [r, photos, draftKey, draftLoaded, done])
 
-  // no PG chosen yet → let them pick one
-  if (!pg) {
-    const t = pick.toLowerCase()
-    return (
-      <div className="page">
-        <header className="top simple"><button className="icon-btn" onClick={() => goBack('/')}>‹</button><b>Rate your PG</b><span /></header>
-        <div className="pad">
-          <p className="muted">Which PG do you live in?</p>
-          <input className="input" autoFocus placeholder="Search PG name…" value={pick} onChange={e => setPick(e.target.value)} />
-          <div className="pick-list">
-            {(pgs || []).filter(p => !t || p.name.toLowerCase().includes(t)).sort((a, b) => b.verified - a.verified || a.name.localeCompare(b.name)).slice(0, 40).map(p => (
-              <button key={p.id} className="pick" onClick={() => go('/review/' + p.id)}>
-                <b>{p.name}</b><small>{p.address || (p.sector && 'Sector ' + p.sector)}</small>
-              </button>
-            ))}
-          </div>
-          <p className="muted small">Can't find your PG? Tell the SafePlate team and we'll add it.</p>
-        </div>
-      </div>
-    )
-  }
+  // no PG chosen yet → let them pick one (or add theirs)
+  if (!pg) return <PickPg pgs={pgs} onAdded={onDone} />
 
   if (done) return (
     <div className="page center">
@@ -208,6 +189,82 @@ function EmailVerify({ email, onChange, pgId }) {
         </>
       )}
       {err && <div className="notice error">{err}</div>}
+    </div>
+  )
+}
+
+// "Which PG do you live in?" — search by name, sector or area; add the PG if it isn't listed
+function PickPg({ pgs, onAdded }) {
+  const [pick, setPick] = useState('')
+  const [add, setAdd] = useState(null) // { name, area, gender, lat, lng }
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const adding = !!add
+  useEffect(() => (adding ? pushBack(() => setAdd(null)) : undefined), [adding]) // phone back closes the add form
+  const t = pick.trim().toLowerCase()
+  const sec = t.match(/^(?:sector|sec)?\s*-?\s*(\d{1,3})$/)
+  const list = (pgs || [])
+    .filter(p => !t || (sec ? p.sector === sec[1] : [p.name, p.address, p.sector && 'sector ' + p.sector].join(' ').toLowerCase().includes(t)))
+    .sort((a, b) => b.verified - a.verified || a.name.localeCompare(b.name)).slice(0, 40)
+
+  const startAdd = () => { setErr(''); setAdd({ name: sec ? '' : pick.trim(), area: sec ? 'Sector ' + sec[1] : '', gender: '', lat: null, lng: null }); track('add_pg_open') }
+  const locate = () => {
+    if (!navigator.geolocation) { setErr('Location is not available on this phone.'); return }
+    navigator.geolocation.getCurrentPosition(
+      p => setAdd(a => ({ ...a, lat: p.coords.latitude, lng: p.coords.longitude })),
+      () => setErr('Could not get your location. You can skip this.'), { enableHighAccuracy: true, timeout: 10000 })
+  }
+  const save = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    try {
+      const id = await addPg({ name: add.name, area: add.area, gender: add.gender, lat: add.lat ?? '', lng: add.lng ?? '' })
+      track('add_pg', id, { located: add.lat != null })
+      await onAdded?.()                       // reload the list so the new PG opens
+      go('/review/' + id, { replace: true })
+    } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+
+  if (add) return (
+    <div className="page">
+      <header className="top simple"><button className="icon-btn" onClick={() => setAdd(null)}>‹</button><b>Add your PG</b><span /></header>
+      <form className="pad form" onSubmit={save}>
+        <p className="muted">Add the PG you live in, then rate it. It will show as <b>"Added by a resident"</b> until our team visits and verifies it.</p>
+        <label>PG name<input className="input" required autoFocus maxLength={80} placeholder="e.g. Roost PG for Boys" value={add.name} onChange={e => setAdd({ ...add, name: e.target.value })} /></label>
+        <label>Sector or area<input className="input" required maxLength={60} placeholder="e.g. Sector 30 or DLF Phase 3" value={add.area} onChange={e => setAdd({ ...add, area: e.target.value })} /></label>
+        <div className="field-label">For</div>
+        <div className="chips wrap">{[['boys', 'Boys'], ['girls', 'Girls'], ['coed', 'Co-ed']].map(([k, l]) => (
+          <button type="button" key={k} className={'chip' + (add.gender === k ? ' on' : '')} onClick={() => setAdd({ ...add, gender: add.gender === k ? '' : k })}>{l}</button>))}
+        </div>
+        <button type="button" className={'btn btn-block ' + (add.lat != null ? 'btn-ghost' : 'btn-outline')} onClick={locate}>
+          {add.lat != null ? '📍 Location added ✓' : "📍 I'm at the PG now, use my location (optional)"}</button>
+        <p className="muted small">Location only puts the PG on the map. Your name and email are never shown with it.</p>
+        {err && <div className="notice error">{err}</div>}
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Adding…' : 'Add PG and rate it'}</button>
+      </form>
+    </div>
+  )
+
+  return (
+    <div className="page">
+      <header className="top simple"><button className="icon-btn" onClick={() => goBack('/')}>‹</button><b>Rate your PG</b><span /></header>
+      <div className="pad">
+        <p className="muted">Which PG do you live in?</p>
+        <input className="input" autoFocus placeholder="Search PG name or sector…" value={pick} onChange={e => setPick(e.target.value)} />
+        {t.length >= 2 && (
+          <button className="pick add-pick" onClick={startAdd}>
+            <b>＋ {list.length ? 'Not in the list? Add your PG' : `Add "${pick.trim()}" and rate it`}</b><small>Takes 30 seconds</small>
+          </button>
+        )}
+        <div className="pick-list">
+          {list.map(p => (
+            <button key={p.id} className="pick" onClick={() => go('/review/' + p.id)}>
+              <b>{p.name}</b><small>{p.address || (p.sector && 'Sector ' + p.sector)}</small>
+            </button>
+          ))}
+          {t && !list.length && <p className="muted small">No PG found for "{pick.trim()}".</p>}
+        </div>
+        {t.length < 2 && <button className="btn btn-ghost btn-block" onClick={startAdd}>＋ My PG isn't listed, add it</button>}
+      </div>
     </div>
   )
 }

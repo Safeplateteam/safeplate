@@ -100,12 +100,16 @@ export default function Admin({ pgs, refresh }) {
         <div className="pad">
           <button className="btn btn-primary btn-block" onClick={() => setEdit({ verified: true, amenities: [], photos: [], audit_checklist: {} })}>＋ Onboard a new PG</button>
           <input className="input" placeholder="Search PGs…" value={q} onChange={e => setQ(e.target.value)} style={{ margin: '12px 0' }} />
-          {(pgs || []).filter(p => !t || p.name.toLowerCase().includes(t)).map(p => (
+          {(pgs || []).filter(p => !t || p.name.toLowerCase().includes(t)).sort((a, b) => (b.source === 'resident' && !b.verified) - (a.source === 'resident' && !a.verified)).map(p => (
             <div key={p.id} className="admin-row">
-              <div><b>{p.name}</b><small>{p.verified ? '✓ Verified' : 'Web listing'} · {p.score?.review_count || 0} reviews</small></div>
+              <div><b>{p.name}</b><small>{p.verified ? '✓ Verified' : p.source === 'resident' ? '🏠 Added by resident' : 'Web listing'} · {p.score?.review_count || 0} reviews</small></div>
               <div className="admin-actions">
                 {p.verified && <button className="btn btn-small btn-ghost" onClick={() => go('/poster/' + p.id)}>QR poster</button>}
                 <button className="btn btn-small btn-outline" onClick={() => setEdit(p)}>{p.verified ? 'Edit' : 'Verify'}</button>
+                {p.source === 'resident' && !p.verified && <button className="btn btn-small btn-ghost" onClick={async () => {
+                  if (!window.confirm(`Delete "${p.name}" and its reviews? This cannot be undone.`)) return
+                  try { await admin.deletePg(pass, p.id); refresh() } catch (x) { alert(x.message) }
+                }}>Delete</button>}
               </div>
             </div>
           ))}

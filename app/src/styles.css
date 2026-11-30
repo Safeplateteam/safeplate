@@ -382,3 +382,9 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .funnel-row b { text-align: right; }
 
 .form .add-photo, .add-photo { display: grid !important; place-items: center; margin-top: 0; font-weight: 400; }
+
+/* add a missing PG from "Rate your PG" */
+.pick.add-pick { display: block; width: 100%; margin-top: 10px; border: 1.5px dashed var(--green-2); background: var(--green-soft); }
+.pick.add-pick b { color: var(--green-2); }
+.field-label { font-size: 14px; font-weight: 600; margin: 6px 0 2px; }
+.chips.wrap { flex-wrap: wrap; }

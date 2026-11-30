@@ -38,7 +38,7 @@ export default function PGCard({ pg, onOpen, compact }) {
         )}
         {pg.verified
           ? <div className="card-foot">{s.review_count ? `${s.review_count} resident review${s.review_count > 1 ? 's' : ''}` : 'Audited by the SafePlate team'}</div>
-          : <div className="card-foot muted">Public reviews from the web · <span className="link">not verified by SafePlate</span></div>}
+          : <div className="card-foot muted">{pg.source === 'resident' ? 'Added by a resident' : 'Public reviews from the web'} · <span className="link">not verified by SafePlate</span></div>}
       </div>
     </article>
   )

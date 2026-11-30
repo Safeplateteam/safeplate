@@ -74,6 +74,9 @@ export async function requestArea(area) {
   return data
 }
 
+// a resident adds a PG that isn't listed yet (signed in), then rates it
+export const addPg = (pg) => rpc('resident_add_pg', { pg })
+
 // PG owners (signed in with their email)
 export const owner = {
   submit: (lead) => rpc('owner_submit', { lead }),
@@ -109,6 +112,7 @@ export const admin = {
   setOwnerLead: (pass, lead_id, new_status) => rpc('admin_set_owner_lead', { pass, lead_id, new_status }),
   linkOwnerLead: (pass, lead_id, pg) => rpc('admin_link_owner_lead', { pass, lead_id, pg }),
   ownerFunnel: (pass) => rpc('admin_owner_funnel', { pass }),
+  deletePg: (pass, pg) => rpc('admin_delete_pg', { pass, pg }),
   setArea: (pass, area_id, new_status, new_priority = null) => rpc('admin_set_area', { pass, area_id, new_status, new_priority }),
   addArea: (pass, area, prio = 10) => rpc('admin_add_area', { pass, area, prio }),
 }
