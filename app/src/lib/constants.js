@@ -46,7 +46,7 @@ export const AMENITY_LABEL = Object.fromEntries(AMENITIES)
 // Team audit checklist used during the physical visit
 export const CHECKLIST = [
   ['kitchen_clean', 'Kitchen clean on visit'], ['ro_serviced', 'RO serviced in last 3 months'], ['pest_control', 'Pest control in last 3 months'],
-  ['menu_displayed', 'Weekly menu displayed'], ['cctv_working', 'CCTV working (checked)'], ['fire_safety', 'Fire extinguisher present'],
+  ['menu_displayed', 'Weekly menu displayed'], ['cctv_working', 'CCTV working (checked)'], ['fire_safety', 'Fire extinguisher present'], ['power_backup', 'Electricity backup working (inverter / DG)'],
   ['washroom_clean', 'Washrooms clean'], ['owner_responsive', 'Owner / manager on-site'],
 ]
 
