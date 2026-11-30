@@ -4,6 +4,7 @@ import { App as NativeApp } from '@capacitor/app'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { loadPgs, track, currentUser, signOutEmail } from './lib/api.js'
 import { popBack, consumeSkip } from './lib/back.js'
+import { checkApkUpdate, skipBuild, APK_URL } from './lib/update.js'
 import Login from './components/Login.jsx'
 import Landing from './components/Landing.jsx'
 import Home from './pages/Home.jsx'
@@ -84,6 +85,8 @@ export default function App() {
   const [err, setErr] = useState(null)
   const [user, setUser] = useState(undefined) // undefined = checking, null = signed out
   useEffect(() => { currentUser().then(setUser) }, [])
+  const [apkUpdate, setApkUpdate] = useState(null) // newer Android app build, if any
+  useEffect(() => { const t = setTimeout(() => checkApkUpdate().then(setApkUpdate), 2500); return () => clearTimeout(t) }, [])
 
   const choose = (persona) => {
     try { localStorage.setItem('sp_persona', persona) } catch {}
@@ -144,16 +147,27 @@ export default function App() {
     return () => { h.then(x => x.remove()) }
   }, [])
 
-  if (route.name === 'admin') return <Admin pgs={pgs} refresh={refresh} />
-  if (route.name === 'poster') return <Poster pgs={pgs} id={route.id} />
-  if (user === undefined) return <div className="page center"><img src="./icon.svg" alt="" style={{ width: 64, opacity: .8 }} /></div>
-  if (!entered) return <Landing pgs={pgs} user={user} onChoose={choose} />
-  if (!user) return <Login onDone={setUser} />
+  const banner = apkUpdate && (
+    <div className="update-bar">
+      <span>🎉 <b>New SafePlate update</b><small>Install it over this app, nothing is lost</small></span>
+      <a className="btn btn-small btn-primary" href={APK_URL} onClick={() => track('apk_update_click', null, { build: apkUpdate })}>Update</a>
+      <button className="icon-btn" aria-label="Later" onClick={() => { skipBuild(apkUpdate); setApkUpdate(null) }}>✕</button>
+    </div>
+  )
+  return <>{banner}{screen()}</>
 
-  const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
-  if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} />
-  if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} />
-  if (route.name === 'my-pg') return <MyPG />
-  if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />
-  return <Home pgs={pgs} err={err} user={user} onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
+  function screen() {
+    if (route.name === 'admin') return <Admin pgs={pgs} refresh={refresh} />
+    if (route.name === 'poster') return <Poster pgs={pgs} id={route.id} />
+    if (user === undefined) return <div className="page center"><img src="./icon.svg" alt="" style={{ width: 64, opacity: .8 }} /></div>
+    if (!entered) return <Landing pgs={pgs} user={user} onChoose={choose} />
+    if (!user) return <Login onDone={setUser} />
+
+    const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
+    if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} />
+    if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} />
+    if (route.name === 'my-pg') return <MyPG />
+    if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />
+    return <Home pgs={pgs} err={err} user={user} onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
+  }
 }

@@ -2,7 +2,8 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/apk.yml']
+    # the app opens the live website, so only app-level changes need a new APK
+    paths: ['app/capacitor.config.json', 'app/assets/**', 'app/package.json', 'app/public/offline.html', '.github/workflows/apk.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -28,6 +29,14 @@ jobs:
           grep -c ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
           npx @capacitor/assets generate --android || echo "icon generation skipped"
           npx cap sync android
+          # every build gets a higher version number, so phones see it as an update
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -q "versionCode ${{ github.run_number }}" android/app/build.gradle
+      - name: Use the fixed SafePlate signing key (new APKs install over the old one)
+        env: { KS: '${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}' }
+        run: |
+          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "fixed key in use"
+          else echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 secret not set - APK signed with a temporary key"; fi
       - name: Gradle build (debug APK, installable by sharing the file)
         working-directory: app/android
         run: |
@@ -44,6 +53,7 @@ jobs:
           body: |
             Download **SafePlate.apk** below and open it on an Android phone.
             If Android asks, allow "Install unknown apps" for your browser / WhatsApp.
-            Build: ${{ github.sha }}
+            Build number: ${{ github.run_number }}
+            Commit: ${{ github.sha }}
           files: SafePlate.apk
           make_latest: true

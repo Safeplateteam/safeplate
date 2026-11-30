@@ -7,8 +7,16 @@
     "allowMixedContent": false,
     "adjustMarginsForEdgeToEdge": "force"
   },
-  "server": { "androidScheme": "https" },
+  "server": {
+    "androidScheme": "https",
+    "url": "https://safeplateteam.github.io/safeplate/",
+    "errorPath": "offline.html"
+  },
   "plugins": {
-    "StatusBar": { "overlaysWebView": false, "style": "LIGHT", "backgroundColor": "#F7F8FA" }
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "LIGHT",
+      "backgroundColor": "#F7F8FA"
+    }
   }
 }
