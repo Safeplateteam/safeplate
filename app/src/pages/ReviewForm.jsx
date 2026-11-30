@@ -209,12 +209,20 @@ function PickPg({ pgs, onAdded }) {
     .filter(p => !t || (sec ? p.sector === sec[1] : [p.name, p.address, p.sector && 'sector ' + p.sector].join(' ').toLowerCase().includes(t)))
     .sort((a, b) => b.verified - a.verified || a.name.localeCompare(b.name)).slice(0, 40)
 
-  const startAdd = () => { setErr(''); setAdd({ name: sec ? '' : pick.trim(), area: sec ? 'Sector ' + sec[1] : '', gender: '', lat: null, lng: null }); track('add_pg_open') }
+  const startAdd = () => { setErr(''); setAdd({ name: sec ? '' : pick.trim(), area: sec ? 'Sector ' + sec[1] : '', gender: '', lat: null, lng: null, photos: [] }); track('add_pg_open') }
+  const [uploading, setUploading] = useState(0)
+  const addPhotos = async (files) => {
+    for (const file of [...files].slice(0, 5 - add.photos.length)) {
+      setUploading(n => n + 1)
+      try { const u = await uploadPhoto(file, 'reviews'); setAdd(a => ({ ...a, photos: [...a.photos, u].slice(0, 5) })) }
+      catch (x) { setErr(x.message) } finally { setUploading(n => n - 1) }
+    }
+  }
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setErr('')
     try {
-      const id = await addPg({ name: add.name, area: add.area, gender: add.gender, lat: add.lat ?? '', lng: add.lng ?? '' })
-      track('add_pg', id, { located: add.lat != null })
+      const id = await addPg({ name: add.name, area: add.area, gender: add.gender, lat: add.lat ?? '', lng: add.lng ?? '', photos: add.photos })
+      track('add_pg', id, { located: add.lat != null, photos: add.photos.length })
       await onAdded?.()                       // reload the list so the new PG opens
       go('/review/' + id, { replace: true })
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
@@ -244,9 +252,17 @@ function PickPg({ pgs, onAdded }) {
             <span><b>{add.lat != null ? (add.address || 'Location set') : 'Set location on map'}</b><small>{add.lat != null ? 'Tap to change' : 'Search or move the pin'}</small></span>
           </button>
         </div>
+        <div className="photo-pick">
+          <b>Photos <small className="muted">(optional, up to 5)</small></b><small>Building, room, kitchen or food. Real photos only.</small>
+          <div className="thumbs">
+            {add.photos.map(u => <div key={u} className="thumb-x"><img src={u} alt="" /><button type="button" onClick={() => setAdd({ ...add, photos: add.photos.filter(x => x !== u) })}>✕</button></div>)}
+            {uploading > 0 && <div className="thumb-x uploading">…</div>}
+            {add.photos.length + uploading < 5 && <label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos(e.target.files); e.target.value = '' }} /></label>}
+          </div>
+        </div>
         <p className="muted small">Location only puts the PG on the map. Your name and email are never shown with it.</p>
         {err && <div className="notice error">{err}</div>}
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Adding…' : 'Add PG and rate it'}</button>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy || uploading > 0}>{busy ? 'Adding…' : uploading ? 'Uploading photos…' : 'Add PG and rate it'}</button>
       </form>
     </div>
   )

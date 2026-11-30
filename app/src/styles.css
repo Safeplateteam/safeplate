@@ -430,3 +430,4 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .cancel-link { color: #B42318; }
 .confirm-box { margin-top: 10px; padding: 12px; border: 1px solid #F3C4BE; background: #FEF3F2; border-radius: 12px; }
 .confirm-box p { margin: 0 0 10px; font-size: 14px; }
+.thumb-x.uploading { display: grid; place-items: center; background: var(--green-soft); color: var(--green); font-weight: 700; }
