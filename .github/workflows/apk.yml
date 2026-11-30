@@ -34,8 +34,13 @@ jobs:
           grep -q "versionCode ${{ github.run_number }}" android/app/build.gradle
       - name: Use the fixed SafePlate signing key (new APKs install over the old one)
         env: { KS: '${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}' }
+        working-directory: app/android
         run: |
-          if [ -n "$KS" ]; then mkdir -p ~/.android && echo "$KS" | base64 -d > ~/.android/debug.keystore && echo "fixed key in use"
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > app/safeplate-debug.keystore
+            # point the debug build at our key (Gradle would otherwise make a new one each run)
+            printf '\nandroid { signingConfigs { debug { storeFile file("safeplate-debug.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }\n' >> app/build.gradle
+            echo "fixed key in use"
           else echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 secret not set - APK signed with a temporary key"; fi
       - name: Gradle build (debug APK, installable by sharing the file)
         working-directory: app/android
@@ -43,6 +48,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../../SafePlate.apk
+          # stop if the APK isn't signed with the SafePlate key (it would not install over the old app)
+          if [ -f app/safeplate-debug.keystore ]; then keytool -printcert -jarfile ../../SafePlate.apk | grep -q "O=SafePlate Group 11"; fi
       - uses: actions/upload-artifact@v4
         with: { name: SafePlate-apk, path: SafePlate.apk }
       - name: Publish as "latest" download
