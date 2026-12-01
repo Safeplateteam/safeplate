@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import { pushBack } from '../lib/back.js'
 
-// Uber / Zomato-style location picker that stays inside the app:
+// Location picker that stays inside the app (pin in the middle, move the map):
 // move the map under the fixed pin, search a place, or use the phone's location.
 // Free: OpenStreetMap tiles + Nominatim (OpenStreetMap) search, limited to Gurgaon.
 const GURGAON = [28.4595, 77.0266]
@@ -57,7 +57,7 @@ export default function LocationPicker({ initial, onPick, onClose }) {
     map.current.on('moveend', () => { setMoving(false); lookup() })
     const fix = () => map.current && map.current.invalidateSize()
     const t = setTimeout(fix, 200)
-    if (initial?.lat) lookup(); else locate(true) // like Uber: start at the phone's location when we can
+    if (initial?.lat) lookup(); else locate(true) // start at the phone's location when we can
     return () => { clearTimeout(t); clearTimeout(reverseT.current); map.current.remove(); map.current = null }
   }, []) // eslint-disable-line
 

@@ -190,7 +190,7 @@ export default function Owner({ pgs, query }) {
               <span className="field-label">PG location <small className="muted">(helps our team reach you)</small></span>
               <button type="button" className={'loc-field' + (f.c.loc ? ' set' : '')} onClick={() => setPicking(true)}>
                 <span>📍</span>
-                <span><b>{f.c.loc ? f.c.loc.address : 'Set location on map'}</b><small>{f.c.loc ? 'Tap to change' : 'Search or move the pin, like Uber / Zomato'}</small></span>
+                <span><b>{f.c.loc ? f.c.loc.address : 'Set location on map'}</b><small>{f.c.loc ? 'Tap to change' : 'Search or move the pin on the map'}</small></span>
               </button>
             </div>
           </>

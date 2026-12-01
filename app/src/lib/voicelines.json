@@ -1,0 +1,354 @@
+{
+ "intro": [
+  "Hi! I'm Mishti 👋 1 minute ka game khelte hain aur tumhare PG ka sach sabko batate hain!",
+  "हाय! मैं मिष्टी! चलो, एक minute का game खेलते हैं, और तुम्हारे PG का सच सबको बताते हैं!"
+ ],
+ "proof_ask": [
+  "Pehle proof dikhao, tum yahin rehte ho na? 🕵️",
+  "पहले proof दिखाओ, तुम यहीं रहते हो ना?"
+ ],
+ "proof_ok_1": [
+  "Verified resident! Ab tum officially VIP ho 😎",
+  "Verified resident! अब तुम officially VIP हो!"
+ ],
+ "proof_ok_2": [
+  "Proof mil gaya! Game on, boss! 🎮",
+  "Proof मिल गया! Game on, boss!"
+ ],
+ "swipe_start": [
+  "Sach bolo, sirf sach! True ho toh right swipe, nahi toh left 👉",
+  "सच बोलो, सिर्फ़ सच! True हो तो right swipe, नहीं तो left!"
+ ],
+ "skip_1": [
+  "Koi baat nahi, next! 🤷",
+  "कोई बात नहीं, next!"
+ ],
+ "skip_2": [
+  "Pata nahi? Chalega! ✌️",
+  "पता नहीं? चलेगा!"
+ ],
+ "swipe_done": [
+  "Wah! Barah sach, ek saans mein 🎉",
+  "वाह! बारह सच, एक साँस में!"
+ ],
+ "rant_start": [
+  "Ab dil khol ke bolo! Main sun rahi hoon 🎧",
+  "अब दिल खोल के बोलो! मैं सुन रही हूँ!"
+ ],
+ "last": [
+  "Bas do chhote sawaal, phir party! 🥳",
+  "बस दो छोटे सवाल, फिर party!"
+ ],
+ "result": [
+  "Wohoo! Tumne Gurgaon ke PGs ko safer bana diya 🎉",
+  "वूहू! तुमने गुड़गाँव के PGs को safer बना दिया!"
+ ],
+ "speed": [
+  "Arre! Itna fast? Bijli ho kya? ⚡",
+  "अरे! इतना fast? बिजली हो क्या?"
+ ],
+ "q0_good": [
+  "Maa ke haath ka feel 🥹",
+  "माँ के हाथ का feel!"
+ ],
+ "q0_bad": [
+  "Maggie hi sahara hai 😭",
+  "Maggie ही सहारा है!"
+ ],
+ "q1_good": [
+  "Menu surprise mode on 🎉",
+  "Menu surprise mode on!"
+ ],
+ "q1_bad": [
+  "Aloo again? Aloo forever 🥔",
+  "आलू again? आलू forever!"
+ ],
+ "q2_good": [
+  "Healthy king spotted 💪",
+  "Healthy king spotted!"
+ ],
+ "q2_bad": [
+  "Tel ka samundar 🛢️ Dil bhi bole: bas karo!",
+  "तेल का समुंदर! दिल भी बोले, बस करो!"
+ ],
+ "q3_good": [
+  "Paani pure, life sure 💧",
+  "पानी pure, life sure!"
+ ],
+ "q3_bad": [
+  "Bisleri ka budget badh gaya 😬",
+  "Bisleri का budget बढ़ गया!"
+ ],
+ "q4_good": [
+  "Washroom chamak raha hai 🚿✨",
+  "Washroom चमक रहा है!"
+ ],
+ "q4_bad": [
+  "Saans rok ke jaana padta hai 😷",
+  "साँस रोक के जाना पड़ता है!"
+ ],
+ "q5_good": [
+  "Pest-free zone! Cockroach out 🛡️",
+  "Pest free zone! Cockroach out!"
+ ],
+ "q5_bad": [
+  "Six legs wale roommates 🪳 Rent bhi share karte hain?",
+  "छह पैरों वाले roommates! Rent भी share करते हैं?"
+ ],
+ "q6_good": [
+  "Jhaadu-pocha champion 🧹",
+  "झाड़ू पोछा champion!"
+ ],
+ "q6_bad": [
+  "Dust bunnies ka family reunion 🐰",
+  "Dust bunnies का family reunion!"
+ ],
+ "q7_good": [
+  "Binge-watch approved 📺",
+  "Binge watch approved!"
+ ],
+ "q7_bad": [
+  "Hotspot zindabad 📶",
+  "Hotspot ज़िंदाबाद!"
+ ],
+ "q8_good": [
+  "Backup game strong ⚡",
+  "Backup game strong!"
+ ],
+ "q8_bad": [
+  "Candle-light dinner, roz ka 🕯️",
+  "Candle light dinner, रोज़ का!"
+ ],
+ "q9_good": [
+  "Bhaiya on speed dial 🔧",
+  "भैया on speed dial!"
+ ],
+ "q9_bad": [
+  "\"Kal aa jayega\" since March 🗓️",
+  "कल आ जाएगा, since March!"
+ ],
+ "q10_good": [
+  "Chill walk home 🌙",
+  "Chill walk home!"
+ ],
+ "q10_bad": [
+  "Run, don't walk 🏃‍♀️",
+  "Run, don't walk!"
+ ],
+ "q11_good": [
+  "Fort Knox vibes 🔐",
+  "Fort Knox vibes!"
+ ],
+ "q11_bad": [
+  "Gate always open, like a dhaba 🚪",
+  "Gate हमेशा खुला, बिल्कुल ढाबे जैसा!"
+ ],
+ "noted_tasty": [
+  "Noted: Tasty food!",
+  "Noted! Tasty food."
+ ],
+ "noted_good_variety": [
+  "Noted: Good variety!",
+  "Noted! Good variety."
+ ],
+ "noted_home_style": [
+  "Noted: Home-style taste!",
+  "Noted! Home-style taste."
+ ],
+ "noted_clean_water": [
+  "Noted: Clean RO water!",
+  "Noted! Clean RO water."
+ ],
+ "noted_meals_on_time": [
+  "Noted: Meals on time!",
+  "Noted! Meals on time."
+ ],
+ "noted_oily": [
+  "Noted: Too oily!",
+  "Noted! Too oily."
+ ],
+ "noted_less_variety": [
+  "Noted: Same menu daily!",
+  "Noted! Same menu daily."
+ ],
+ "noted_thick_chapati": [
+  "Noted: Thick / hard chapatis!",
+  "Noted! Thick / hard chapatis."
+ ],
+ "noted_stale_food": [
+  "Noted: Stale food!",
+  "Noted! Stale food."
+ ],
+ "noted_bad_water": [
+  "Noted: Drinking water not safe!",
+  "Noted! Drinking water not safe."
+ ],
+ "noted_clean_rooms": [
+  "Noted: Clean rooms!",
+  "Noted! Clean rooms."
+ ],
+ "noted_clean_washrooms": [
+  "Noted: Clean washrooms!",
+  "Noted! Clean washrooms."
+ ],
+ "noted_daily_cleaning": [
+  "Noted: Daily cleaning!",
+  "Noted! Daily cleaning."
+ ],
+ "noted_no_pests": [
+  "Noted: No pests!",
+  "Noted! No pests."
+ ],
+ "noted_clean_kitchen_ok": [
+  "Noted: Clean kitchen!",
+  "Noted! Clean kitchen."
+ ],
+ "noted_dirty_linen": [
+  "Noted: Dirty mats / curtains!",
+  "Noted! Dirty mats / curtains."
+ ],
+ "noted_dust": [
+  "Noted: Dusty rooms!",
+  "Noted! Dusty rooms."
+ ],
+ "noted_cockroaches": [
+  "Noted: Cockroaches!",
+  "Noted! Cockroaches."
+ ],
+ "noted_rats": [
+  "Noted: Rats!",
+  "Noted! Rats."
+ ],
+ "noted_ants_lizards": [
+  "Noted: Ants / lizards!",
+  "Noted! Ants / lizards."
+ ],
+ "noted_dirty_kitchen": [
+  "Noted: Dirty kitchen!",
+  "Noted! Dirty kitchen."
+ ],
+ "noted_dirty_washrooms": [
+  "Noted: Dirty washrooms!",
+  "Noted! Dirty washrooms."
+ ],
+ "noted_good_wifi": [
+  "Noted: Good Wi-Fi!",
+  "Noted! Good Wi-Fi."
+ ],
+ "noted_washing_machine_ok": [
+  "Noted: Washing machine works!",
+  "Noted! Washing machine works."
+ ],
+ "noted_power_backup_ok": [
+  "Noted: Power backup!",
+  "Noted! Power backup."
+ ],
+ "noted_quick_repairs": [
+  "Noted: Quick repairs!",
+  "Noted! Quick repairs."
+ ],
+ "noted_helpful_staff": [
+  "Noted: Helpful owner / staff!",
+  "Noted! Helpful owner / staff."
+ ],
+ "noted_no_washing_machine": [
+  "Noted: Washing machine issues!",
+  "Noted! Washing machine issues."
+ ],
+ "noted_no_fridge": [
+  "Noted: No / broken fridge!",
+  "Noted! No / broken fridge."
+ ],
+ "noted_no_parking": [
+  "Noted: No parking!",
+  "Noted! No parking."
+ ],
+ "noted_slow_service": [
+  "Noted: Slow service!",
+  "Noted! Slow service."
+ ],
+ "noted_repairs_pending": [
+  "Noted: Repairs never done!",
+  "Noted! Repairs never done."
+ ],
+ "noted_bad_wifi": [
+  "Noted: Wi-Fi drops!",
+  "Noted! Wi-Fi drops."
+ ],
+ "noted_power_cuts": [
+  "Noted: Power cuts, no backup!",
+  "Noted! Power cuts, no backup."
+ ],
+ "noted_safe_women": [
+  "Noted: Safe for women!",
+  "Noted! Safe for women."
+ ],
+ "noted_cctv_works": [
+  "Noted: CCTV works!",
+  "Noted! CCTV works."
+ ],
+ "noted_guard_present": [
+  "Noted: Guard at gate!",
+  "Noted! Guard at gate."
+ ],
+ "noted_safe_area": [
+  "Noted: Safe area!",
+  "Noted! Safe area."
+ ],
+ "noted_secure_entry": [
+  "Noted: Secure entry / locks!",
+  "Noted! Secure entry / locks."
+ ],
+ "noted_unsafe_women": [
+  "Noted: Not safe for women!",
+  "Noted! Not safe for women."
+ ],
+ "noted_cctv_broken": [
+  "Noted: CCTV not working!",
+  "Noted! CCTV not working."
+ ],
+ "noted_unsafe_area": [
+  "Noted: Area feels unsafe!",
+  "Noted! Area feels unsafe."
+ ],
+ "noted_no_guard": [
+  "Noted: No guard / open gate!",
+  "Noted! No guard / open gate."
+ ],
+ "p_5star": [
+  "5-star hostel vibes",
+  "इस PG की personality है: 5 star hostel vibes!"
+ ],
+ "p_lock": [
+  "Lock your door twice",
+  "इस PG की personality है: Lock your door twice!"
+ ],
+ "p_khana": [
+  "Great khana, brave bathrooms",
+  "इस PG की personality है: Great खाना, brave bathrooms!"
+ ],
+ "p_cockroach": [
+  "Cockroach co-living",
+  "इस PG की personality है: Cockroach co-living!"
+ ],
+ "p_fort": [
+  "Fort Knox, sad dal",
+  "इस PG की personality है: Fort Knox, sad दाल!"
+ ],
+ "p_maggie": [
+  "The Maggie survivor",
+  "इस PG की personality है: The Maggie survivor!"
+ ],
+ "p_wifi": [
+  "Wi-Fi desert",
+  "इस PG की personality है: Wi-Fi desert!"
+ ],
+ "p_solid": [
+  "Solid desi PG",
+  "इस PG की personality है: Solid देसी PG!"
+ ],
+ "p_chalta": [
+  "Chalta hai PG",
+  "इस PG की personality है: चलता है PG!"
+ ]
+}

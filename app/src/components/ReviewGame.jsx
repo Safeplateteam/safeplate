@@ -1,16 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { PILLARS, ISSUE_LABEL, POSITIVE } from '../lib/constants.js'
-import { STATEMENTS, scoresFrom, tagsFrom, tagsFromSpeech, personality, badgesFor, blip } from '../lib/game.js'
+import { STATEMENTS, scoresFrom, tagsFrom, tagsFromSpeech, personality, badgesFor } from '../lib/game.js'
+import { unlock, sfx, startMusic, stopMusic, stopVoice, setVoice, setMusic, isVoiceOn, isMusicOn, onSoundChange } from '../lib/sound.js'
 import { track } from '../lib/api.js'
 import Mascot from './Mascot.jsx'
 
 // ~75-second, game-style review: prove you live there → swipe truths → rant → 2 quick taps → result.
 // demo=true: nothing is saved (for trying the experience).
-const STEPS = ['proof', 'swipe', 'rant', 'last', 'result']
+const STEPS = ['start', 'proof', 'swipe', 'rant', 'last', 'result']
+const pick = (...ids) => ids[(Math.random() * ids.length) | 0]
 const ICON = Object.fromEntries(PILLARS.map(p => [p.key, p.icon]))
 
 export default function ReviewGame({ pg, pgs, demo, onBack }) {
-  const [step, setStep] = useState('proof')
+  const [step, setStep] = useState('start')
+  const [, force] = useState(0)
+  useEffect(() => onSoundChange(() => force(n => n + 1)), [])
+  useEffect(() => () => { stopMusic(); stopVoice() }, [])
   const [proof, setProof] = useState(null)
   const [answers, setAnswers] = useState({})
   const [rant, setRant] = useState('')
@@ -28,28 +33,44 @@ export default function ReviewGame({ pg, pgs, demo, onBack }) {
   const scores = useMemo(() => scoresFrom(answers), [answers])
 
   const progress = (STEPS.indexOf(step) + (step === 'swipe' ? Object.keys(answers).length / STATEMENTS.length : 0)) / (STEPS.length - 1)
-  const finish = () => { setFinishedAt(Date.now()); setStep('result'); blip(true); track('game_review_done', pg?.id || null, { demo, secs }) }
+  const finish = () => { setFinishedAt(Date.now()); setStep('result'); sfx('drum'); setTimeout(() => sfx('tada'), 650); track('game_review_done', pg?.id || null, { demo, secs }) }
+  const begin = () => { unlock(); startMusic(); sfx('spring'); t0.current = Date.now(); setStep('proof'); track('game_start', pg?.id || null) }
 
   return (
     <div className="page game">
       <header className="game-top">
         <button className="icon-btn" onClick={onBack}>‹</button>
         <div className="game-bar"><i style={{ width: Math.round(progress * 100) + '%' }} /></div>
-        <span className="game-time">⏱ {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
+        <span className="game-time">⏱ {step === 'start' ? '0:00' : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</span>
+        <button className="snd" onClick={() => setVoice(!isVoiceOn())} aria-label="Voice and sounds">{isVoiceOn() ? '🔊' : '🔇'}</button>
+        <button className={'snd' + (isMusicOn() ? '' : ' off')} onClick={() => setMusic(!isMusicOn())} aria-label="Music">🎵</button>
       </header>
       {demo && step !== 'result' && <div className="demo-note">Demo · nothing is saved</div>}
 
-      {step === 'proof' && <Proof pg={pg} proof={proof} onProof={(p) => { setProof(p); blip(true); setTimeout(() => setStep('swipe'), 900) }} />}
+      {step === 'start' && <Start pg={pg} onStart={begin} />}
+      {step === 'proof' && <Proof pg={pg} proof={proof} onProof={(p) => { setProof(p); sfx('tada'); setTimeout(() => setStep('swipe'), 2600) }} />}
       {step === 'swipe' && <Swipe answers={answers} setAnswers={setAnswers} onDone={() => setStep('rant')} />}
-      {step === 'rant' && <Rant text={rant} setText={setRant} tags={voiceTags} onDone={() => setStep('last')} />}
-      {step === 'last' && <Last v={last} set={setLast} onDone={finish} />}
+      {step === 'rant' && <Rant text={rant} setText={setRant} tags={voiceTags} onDone={() => { sfx('whoosh'); setStep('last') }} />}
+      {step === 'last' && <Last v={last} set={setLast} onDone={() => { sfx('whoosh'); finish() }} />}
       {step === 'result' && <Result pg={pg} pgs={pgs} scores={scores} tags={allTags} secs={secs} rant={rant} last={last} demo={demo} onBack={onBack} />}
+    </div>
+  )
+}
+
+// ── 0. Start: one tap turns on Mishti's voice (phones need a tap before any sound) ──
+function Start({ pg, onStart }) {
+  return (
+    <div className="game-body start">
+      <Mascot mood="wave" clip={null} text={"Hi! I'm Mishti 👋 Let's play a 1-minute game about your PG!"} size={150} />
+      <button className="play-btn" onClick={onStart}>▶ Tap to play with Mishti <small>🔊 Sound on for the full fun</small></button>
+      <p className="muted small">About 1 minute · Swipe, speak, done · Anonymous by default</p>
     </div>
   )
 }
 
 // ── 1. Prove you live there ──
 function Proof({ pg, proof, onProof }) {
+  const [okClip] = useState(() => pick('proof_ok_1', 'proof_ok_2'))
   const opts = [
     ['qr', '🔳', 'Scan the QR in your PG', 'Instant'],
     ['location', '📍', "I'm at my PG right now", 'One tap, checks you are inside'],
@@ -57,7 +78,7 @@ function Proof({ pg, proof, onProof }) {
   ]
   return (
     <div className="game-body">
-      <Mascot mood={proof ? 'laugh' : 'wave'} line={proof ? 'Yay, verified resident! Chalo, game shuru karein 🎮' : `Hi! I'm Mishti 👋 Pehle batao, you live at ${pg?.name || 'this PG'}, right?`} />
+      {proof ? <Mascot mood="laugh" clip={okClip} /> : <Mascot mood="happy" clip="intro" then="proof_ask" />}
       <h2>Show you live at <span className="hl">{pg?.name || 'your PG'}</span></h2>
       <p className="muted">Only real residents can review on SafePlate. That's why people trust it.</p>
       <div className="proof-list">
@@ -76,20 +97,23 @@ function Swipe({ answers, setAnswers, onDone }) {
   const i = Object.keys(answers).length
   const card = STATEMENTS[i]
   const [dx, setDx] = useState(0)
-  const [quip, setQuip] = useState({ text: 'Sach bolo! Swipe right if true, left if nope 😄', mood: 'happy' })
+  const [quip, setQuip] = useState({ clip: 'swipe_start', mood: 'happy', n: 0 })
   const start = useRef(null)
-  useEffect(() => { if (i >= STATEMENTS.length) { const t = setTimeout(onDone, 700); return () => clearTimeout(t) } }, [i]) // eslint-disable-line
-  if (!card) return <div className="game-body"><Mascot mood="laugh" line="Wah! 12 truths done 🎉" /></div>
+  useEffect(() => { if (i >= STATEMENTS.length) { sfx('drum'); const t = setTimeout(onDone, 2400); return () => clearTimeout(t) } }, [i]) // eslint-disable-line
+  if (!card) return <div className="game-body"><Mascot mood="laugh" clip="swipe_done" /></div>
 
   const answer = (a) => {
     setAnswers(x => ({ ...x, [i]: a })); setDx(0)
-    if (a != null) { const good = a === card.good; blip(good); setQuip({ text: card.quip[good ? 0 : 1], mood: good ? 'laugh' : (card.p === 'security' ? 'wow' : 'sad') }) }
-    else setQuip({ text: 'No problem, next one!', mood: 'think' })
+    if (a != null) {
+      const good = a === card.good
+      sfx(good ? pick('pop', 'ding') : pick('boing', 'sad'))
+      setQuip(q => ({ clip: `q${i}_${good ? 'good' : 'bad'}`, mood: good ? 'laugh' : (card.p === 'security' ? 'wow' : 'sad'), n: q.n + 1 }))
+    } else { sfx('whoosh'); setQuip(q => ({ clip: pick('skip_1', 'skip_2'), mood: 'think', n: q.n + 1 })) }
   }
   const up = () => { if (start.current == null) return; start.current = null; if (dx > 90) answer(true); else if (dx < -90) answer(false); else setDx(0) }
   return (
     <div className="game-body">
-      <Mascot mood={quip.mood} line={quip.text} size={92} />
+      <Mascot key={quip.n} mood={quip.mood} clip={quip.clip} size={92} />
       <div className="swipe-head"><span>{ICON[card.p]} {PILLARS.find(p => p.key === card.p).label}</span><span>{i + 1} / {STATEMENTS.length}</span></div>
       <div className="swipe-stack">
         {STATEMENTS[i + 1] && <div className="swipe-card under">{STATEMENTS[i + 1].text}</div>}
@@ -121,16 +145,17 @@ function Rant({ text, setText, tags, onDone }) {
   const [interim, setInterim] = useState('')
   const rec = useRef(null)
   const seen = useRef(new Set())
-  const [said, setSaid] = useState({ text: 'Ab dil khol ke bolo! Main sun rahi hoon 🎧', mood: 'listen' })
+  const [said, setSaid] = useState({ clip: 'rant_start', mood: 'listen' })
   useEffect(() => {
     for (const t of tags) if (!seen.current.has(t)) {
-      seen.current.add(t); blip(true)
-      setSaid({ text: `Noted: ${ISSUE_LABEL[t] || t}!`, mood: POSITIVE.has(t) ? 'laugh' : 'wow' })
+      seen.current.add(t); sfx('pop')
+      setSaid({ clip: 'noted_' + t, mood: POSITIVE.has(t) ? 'laugh' : 'wow' })
     }
   }, [tags])
   useEffect(() => () => rec.current?.stop(), [])
   const toggle = () => {
-    if (on) { rec.current?.stop(); return }
+    if (on) { rec.current?.stop(); startMusic(); return }
+    stopVoice(); stopMusic()   // so the mic doesn't hear Mishti or the music
     const r = new SR(); r.lang = 'en-IN'; r.continuous = true; r.interimResults = true
     r.onresult = (e) => {
       let fin = '', mid = ''
@@ -138,13 +163,13 @@ function Rant({ text, setText, tags, onDone }) {
       if (fin) setText(t => (t + ' ' + fin).trim())
       setInterim(mid)
     }
-    r.onend = () => { setOn(false); setInterim('') }
+    r.onend = () => { setOn(false); setInterim(''); startMusic() }
     r.onerror = () => { setOn(false); setInterim('') }
     rec.current = r; r.start(); setOn(true); track('rant_mic')
   }
   return (
     <div className="game-body">
-      <Mascot mood={said.mood} line={said.text} speak={!on} size={92} />
+      <Mascot mood={said.mood} clip={said.clip} speak={!on} size={92} />
       <p className="muted">Talk like you're telling a friend, in Hindi or English. Tags fill in by themselves.</p>
       {SR ? (
         <button className={'mic' + (on ? ' on' : '')} onClick={toggle}>{on ? '■' : '🎤'}<small>{on ? 'Tap to stop' : 'Tap and speak'}</small></button>
@@ -169,7 +194,7 @@ function Last({ v, set, onDone }) {
   }, [])
   return (
     <div className="game-body">
-      <Mascot mood="think" line="Bas do chhote sawaal, and you're done ⚡" size={92} />
+      <Mascot mood="think" clip="last" size={92} />
       <label>When did you move in?
         <select className="input" value={v.moved_in} onChange={e => set({ ...v, moved_in: e.target.value })}>
           <option value="">Choose month</option>
@@ -214,7 +239,7 @@ function Result({ pg, pgs, scores, tags, secs, rant, last, demo, onBack }) {
   return (
     <div className="game-body result">
       <Confetti />
-      <Mascot mood="laugh" line={`Wohoo! You made Gurgaon PGs safer 🎉 This PG is: ${pers.title}!`} size={100} />
+      <Mascot mood="laugh" clip="result" then={pers.id} size={100} />
       <div className="done-time">Done in <b>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</b>{secs <= 90 ? ' · faster than most residents ⚡' : ''}</div>
       <div className="persona">
         <div className="pe-emoji">{pers.emoji}</div>

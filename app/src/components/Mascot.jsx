@@ -1,62 +1,33 @@
 import React, { useEffect, useState } from 'react'
+import { playClip, lineText } from '../lib/sound.js'
 
-// Mishti — SafePlate's cartoon guide. Original drawing. Talks with the phone's built-in voice (free, offline-capable).
+// Mishti — SafePlate's cartoon guide (original drawing). She speaks pre-recorded clips (see lib/sound.js).
 // mood: happy | wow | laugh | sad | think | wave | listen
-
-let muted = (() => { try { return localStorage.getItem('sp_mute') === '1' } catch { return false } })()
-const subs = new Set()
-export const isMuted = () => muted
-export function setMuted(m) {
-  muted = m; try { localStorage.setItem('sp_mute', m ? '1' : '0') } catch {}
-  if (m) try { window.speechSynthesis?.cancel() } catch {}
-  subs.forEach(f => f())
-}
-
-let voice = null
-function pickVoice() {
-  const vs = window.speechSynthesis?.getVoices?.() || []
-  const pref = [/en-IN/i, /hi-IN/i, /en-GB/i, /en/i]
-  for (const re of pref) {
-    const list = vs.filter(v => re.test(v.lang))
-    const female = list.find(v => /female|woman|heera|veena|kalpana|swara|neerja|aditi|raveena|zira|samantha|google.*(india|हिन्दी)/i.test(v.name))
-    if (female || list[0]) return female || list[0]
-  }
-  return null
-}
-try { window.speechSynthesis && (window.speechSynthesis.onvoiceschanged = () => { voice = pickVoice() }) } catch {}
-
-// speak a short line; emojis are skipped so the voice doesn't read them out
-export function say(text, onStart, onEnd) {
-  try {
-    if (muted || !window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(String(text).replace(/[\p{Extended_Pictographic}‍️]/gu, '').trim())
-    voice = voice || pickVoice()
-    if (voice) { u.voice = voice; u.lang = voice.lang } else u.lang = 'en-IN'
-    u.pitch = 1.35; u.rate = 1.04
-    u.onstart = () => onStart?.(); u.onend = () => onEnd?.(); u.onerror = () => onEnd?.()
-    window.speechSynthesis.speak(u)
-  } catch {}
-}
-
-export default function Mascot({ mood = 'happy', line, speak = true, size = 120 }) {
+// clip: id from voicelines.json (bubble text comes from it unless `text` is given); then: clip to play right after
+export default function Mascot({ mood = 'happy', clip, text, then, speak = true, size = 120 }) {
   const [talking, setTalking] = useState(false)
-  const [, force] = useState(0)
-  useEffect(() => { const f = () => force(n => n + 1); subs.add(f); return () => subs.delete(f) }, [])
+  const [bubble, setBubble] = useState(text || lineText(clip))
   useEffect(() => {
-    if (!line || !speak) return
-    say(line, () => setTalking(true), () => setTalking(false))
-    const t = setTimeout(() => setTalking(false), 4000)
-    return () => clearTimeout(t)
-  }, [line, speak])
+    setBubble(text || lineText(clip))
+    if (!clip || !speak) return
+    playClip(clip, {
+      onStart: () => setTalking(true),
+      onEnd: () => {
+        setTalking(false)
+        if (then) {
+          setBubble(then.startsWith('p_') ? `This PG's personality: ${lineText(then)}!` : lineText(then))
+          playClip(then, { onStart: () => setTalking(true), onEnd: () => setTalking(false) })
+        }
+      },
+    })
+  }, [clip, text, speak]) // eslint-disable-line
 
   return (
     <div className={'mascot-row mood-' + mood}>
       <div className={'mascot' + (talking ? ' talking' : '')} style={{ width: size, height: size }}>
         <Face mood={mood} />
       </div>
-      {line && <div className="bubble" key={line}>{line}</div>}
-      <button className="mute" onClick={() => setMuted(!muted)} aria-label={muted ? 'Turn voice on' : 'Mute voice'}>{muted ? '🔇' : '🔊'}</button>
+      {bubble && <div className="bubble" key={bubble}>{bubble}</div>}
     </div>
   )
 }

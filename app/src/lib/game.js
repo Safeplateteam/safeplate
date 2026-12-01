@@ -75,15 +75,15 @@ export function tagsFromSpeech(text) {
 // ── PG personality from the four scores ──
 export function personality({ food: f, hygiene: h, amenities: a, security: s }) {
   const avg = (f + h + a + s) / 4
-  if (avg >= 4.5) return { title: '5-star hostel vibes', emoji: '🏨', line: 'Good food, clean, safe. Rare find!' }
-  if (s <= 2) return { title: 'Lock your door twice', emoji: '🚪', line: 'Security needs real work here.' }
-  if (h <= 2 && f >= 4) return { title: 'Great khana, brave bathrooms', emoji: '🍛', line: 'Food wins, cleaning loses.' }
-  if (h <= 2) return { title: 'Cockroach co-living', emoji: '🪳', line: 'Hygiene is the weak spot.' }
-  if (f <= 2 && s >= 4) return { title: 'Fort Knox, sad dal', emoji: '🔐', line: 'Very safe, food needs prayers.' }
-  if (f <= 2) return { title: 'The Maggie survivor', emoji: '🍜', line: 'Keep instant noodles ready.' }
-  if (a <= 2) return { title: 'Wi-Fi desert', emoji: '🏜️', line: 'Living fine, facilities lacking.' }
-  if (avg >= 3.75) return { title: 'Solid desi PG', emoji: '👍', line: 'Does the basics well.' }
-  return { title: 'Chalta hai PG', emoji: '🤷', line: 'Okay-ish on most things.' }
+  if (avg >= 4.5) return { id: 'p_5star', title: '5-star hostel vibes', emoji: '🏨', line: 'Good food, clean, safe. Rare find!' }
+  if (s <= 2) return { id: 'p_lock', title: 'Lock your door twice', emoji: '🚪', line: 'Security needs real work here.' }
+  if (h <= 2 && f >= 4) return { id: 'p_khana', title: 'Great khana, brave bathrooms', emoji: '🍛', line: 'Food wins, cleaning loses.' }
+  if (h <= 2) return { id: 'p_cockroach', title: 'Cockroach co-living', emoji: '🪳', line: 'Hygiene is the weak spot.' }
+  if (f <= 2 && s >= 4) return { id: 'p_fort', title: 'Fort Knox, sad dal', emoji: '🔐', line: 'Very safe, food needs prayers.' }
+  if (f <= 2) return { id: 'p_maggie', title: 'The Maggie survivor', emoji: '🍜', line: 'Keep instant noodles ready.' }
+  if (a <= 2) return { id: 'p_wifi', title: 'Wi-Fi desert', emoji: '🏜️', line: 'Living fine, facilities lacking.' }
+  if (avg >= 3.75) return { id: 'p_solid', title: 'Solid desi PG', emoji: '👍', line: 'Does the basics well.' }
+  return { id: 'p_chalta', title: 'Chalta hai PG', emoji: '🤷', line: 'Okay-ish on most things.' }
 }
 
 // badges are the same whatever the rating — only effort counts, never good or bad scores
