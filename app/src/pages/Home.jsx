@@ -2,15 +2,14 @@ import React, { useMemo, useState, useCallback, useEffect } from 'react'
 import PGCard from '../components/PGCard.jsx'
 import MapView from '../components/MapView.jsx'
 import { Sheet, Toast } from '../components/ui.jsx'
+import FilterSheet, { DEFAULT_FILTERS, countFilters } from '../components/FilterSheet.jsx'
+import LocationGate from '../components/LocationGate.jsx'
+import { savedLocation, saveLocation, skippedRecently, permissionGranted, gps, areaName } from '../lib/location.js'
 import { pushBack } from '../lib/back.js'
 import { track, requestArea, owner as ownerApi } from '../lib/api.js'
 import { OWNER_STEPS } from '../lib/constants.js'
 import { go } from '../App.jsx'
 
-const FILTERS = [
-  ['near', '📍 Near me'], ['verified', '✓ Verified only'], ['rated', '⭐ Resident rated'], ['girls', 'Girls'], ['boys', 'Boys'], ['coed', 'Co-ed'],
-  ['budget', 'Under ₹12k'], ['meals', 'Meals included'], ['top', 'Trust 4+'],
-]
 const PAGE = 30
 
 export function km(a, b) {
@@ -21,76 +20,90 @@ export function km(a, b) {
 
 export default function Home({ pgs, err, user, onSignOut, onHome }) {
   const [q, setQ] = useState('')
-  const [f, setF] = useState(new Set())
   const [view, setView] = useState('list')
   const [active, setActive] = useState(null)
   useEffect(() => (active ? pushBack(() => setActive(null)) : undefined), [active])
   useEffect(() => (view === 'map' ? pushBack(() => setView('list')) : undefined), [view])
-  const [me, setMe] = useState(null)
+  // where the user is looking: asked when the app opens (like delivery apps), remembered on the phone
+  const [loc, setLoc] = useState(savedLocation)
+  const [gate, setGate] = useState(() => !savedLocation() && !skippedRecently())
+  const me = loc ? [loc.lat, loc.lng] : null
+  useEffect(() => {   // already allowed → quietly refresh to where the phone is now
+    if (loc?.source !== 'gps') return
+    permissionGranted().then(ok => ok && gps().then(async p => {
+      if (km([p.lat, p.lng], me) < 0.3) return
+      const l = { ...p, label: await areaName(p.lat, p.lng), source: 'gps' }; saveLocation(l); setLoc(l)
+    }).catch(() => {}))
+  }, []) // eslint-disable-line
+  const [filt, setFilt] = useState(() => ({ ...DEFAULT_FILTERS, sort: savedLocation() ? 'near' : 'best' }))
+  const [showFilters, setShowFilters] = useState(false)
+  const nf = countFilters(filt)
   const [shown, setShown] = useState(PAGE)
   const [ask, setAsk] = useState(false)
   const [myLeads, setMyLeads] = useState([])
   useEffect(() => { ownerApi.myLeads().then(setMyLeads).catch(() => {}) }, [])
   const [toast, setToast] = useState('')
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 3500) }
-
-  const toggle = (k) => {
-    if (k === 'near' && !f.has('near')) {
-      if (!navigator.geolocation) return flash('Location is not available on this device')
-      navigator.geolocation.getCurrentPosition(
-        p => { setMe([p.coords.latitude, p.coords.longitude]); setF(s => new Set(s).add('near')); track('near_me') },
-        () => flash('Allow location access to see PGs near you'), { enableHighAccuracy: false, timeout: 10000 })
-      return
-    }
-    const n = new Set(f); n.has(k) ? n.delete(k) : n.add(k); setF(n); setShown(PAGE); track('filter', null, { k, on: n.has(k) })
-  }
   const open = useCallback((pg) => { track('view_pg', pg.id, { verified: pg.verified, from: view }); go('/pg/' + pg.id) }, [view])
 
+  const rating = (p) => (p.verified || (p.score?.review_count || 0) > 0) ? p.score?.trust_score : p.web_rating
   const list = useMemo(() => {
     if (!pgs) return []
     const t = q.trim().toLowerCase()
     const sectorQ = t.match(/^(?:sector\s*|sec\s*)?(\d{1,3})$/)
-    const near = f.has('near') && me
-    return pgs.filter(p =>
+    const has = (p, k) => (p.amenities || []).includes(k)
+    return pgs.map(p => me && p.lat ? { ...p, dist: km(me, [p.lat, p.lng]) } : p).filter(p =>
       (!t || (sectorQ ? p.sector === sectorQ[1] : [p.name, p.address, p.sector && 'sector ' + p.sector].join(' ').toLowerCase().includes(t))) &&
-      (!f.has('verified') || p.verified) &&
-      (!f.has('rated') || (p.score?.review_count || 0) > 0) &&
-      (!['girls', 'boys', 'coed'].some(g => f.has(g)) || f.has(p.gender)) &&
-      (!f.has('budget') || (p.rent_min && p.rent_min <= 12000)) &&
-      (!f.has('meals') || (p.amenities || []).includes('meals') || p.meals) &&
-      (!f.has('top') || (p.score?.trust_score ?? 0) >= 4))
-      .map(p => near && p.lat ? { ...p, dist: km(me, [p.lat, p.lng]) } : p)
-  }, [pgs, q, f, me])
+      (!filt.trust.includes('verified') || p.verified) &&
+      (!filt.trust.includes('rated') || (p.score?.review_count || 0) > 0) &&
+      (!filt.who.length || filt.who.includes(p.gender)) &&
+      (!filt.min || (rating(p) ?? 0) >= filt.min) &&
+      (!filt.km || (p.dist != null && p.dist <= filt.km)) &&
+      (!filt.amen.length || filt.amen.every(k => has(p, k))) &&
+      (!filt.budget || (p.rent_min && p.rent_min <= 12000)) &&
+      (!filt.meals || has(p, 'meals') || p.meals))
+  }, [pgs, q, filt, me]) // eslint-disable-line
 
-  // web listings: by distance when "Near me" is on, else by a confidence-weighted rating
+  // web listings: confidence-weighted rating so 5★ from 2 reviews doesn't beat 4.6★ from 400
   const conf = (p) => ((p.web_rating || 0) * (p.web_review_count || 0) + 3.5 * 8) / ((p.web_review_count || 0) + 8)
-  const sorter = f.has('near') && me ? (a, b) => (a.dist ?? 99) - (b.dist ?? 99) : (a, b) => conf(b) - conf(a)
-  const verified = list.filter(p => p.verified).sort(f.has('near') && me ? sorter : () => 0)
-  // not verified yet, but rated by residents on SafePlate → own section, best trust score first
+  const near = filt.sort === 'near' && me
+  const byDist = (a, b) => (a.dist ?? 99) - (b.dist ?? 99)
+  const byReviews = (a, b) => ((b.score?.review_count || 0) - (a.score?.review_count || 0)) || ((b.web_review_count || 0) - (a.web_review_count || 0))
+  const sorter = near ? byDist : filt.sort === 'reviews' ? byReviews : (a, b) => conf(b) - conf(a)
+  const verified = list.filter(p => p.verified).sort(near ? byDist : filt.sort === 'reviews' ? byReviews : (a, b) => (b.score?.trust_score ?? 0) - (a.score?.trust_score ?? 0))
+  // not verified yet, but rated by residents on SafePlate → own section
   const rated = list.filter(p => !p.verified && (p.score?.review_count || 0) > 0)
-    .sort(f.has('near') && me ? sorter : (a, b) => (b.score.trust_score ?? 0) - (a.score.trust_score ?? 0) || b.score.review_count - a.score.review_count)
+    .sort(near ? byDist : filt.sort === 'reviews' ? byReviews : (a, b) => (b.score.trust_score ?? 0) - (a.score.trust_score ?? 0) || b.score.review_count - a.score.review_count)
   const others = list.filter(p => !p.verified && !((p.score?.review_count || 0) > 0)).sort(sorter)
+
+  if (gate) return <LocationGate canClose={!!loc}
+    onDone={(l) => { setLoc(l); setGate(false); setFilt(x => ({ ...x, sort: 'near' })); setShown(PAGE) }}
+    onSkip={() => setGate(false)} />
 
   return (
     <div className={'page home' + (view === 'map' ? ' map-mode' : '')}>
-      <header className="top">
-        <div className="brand" onClick={onHome} style={{ cursor: 'pointer' }}>
-          <img src="./icon.svg" alt="" />
-          <div><b>SafePlate</b><small>PG Trust Score · Gurgaon</small></div>
-        </div>
+      <header className="top loc-top">
+        <img className="brand-dot" src="./icon.svg" alt="SafePlate" onClick={onHome} />
+        <button className="loc-btn" onClick={() => { setGate(true); track('location_change') }}>
+          <b>📍 {loc ? loc.label : 'Set your location'} <span className="caret">▾</span></b>
+          <small>{loc ? 'Showing PGs near here' : 'See PGs near you first'}</small>
+        </button>
         <div className="seg">
           <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>List</button>
           <button className={view === 'map' ? 'on' : ''} onClick={() => { setView('map'); track('map_open') }}>Map</button>
         </div>
       </header>
 
-      <div className="search">
-        <span>🔎</span>
-        <input value={q} onChange={e => { setQ(e.target.value); setShown(PAGE) }} placeholder="Search PG name, area or sector (e.g. 45)…" />
-        {q && <button className="icon-btn" onClick={() => setQ('')}>✕</button>}
-      </div>
-      <div className="chips">
-        {FILTERS.map(([k, l]) => <button key={k} className={'chip' + (f.has(k) ? ' on' : '')} onClick={() => toggle(k)}>{l}</button>)}
+      <div className="search-row">
+        <div className="search">
+          <span>🔎</span>
+          <input value={q} onChange={e => { setQ(e.target.value); setShown(PAGE) }} placeholder="Search PG, area or sector" />
+          {q && <button className="icon-btn" onClick={() => setQ('')}>✕</button>}
+        </div>
+        <button className={'filter-btn' + (nf ? ' on' : '')} onClick={() => { setShowFilters(true); track('filters_open') }} aria-label="Filters">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
+          {nf > 0 && <i>{nf}</i>}
+        </button>
       </div>
 
       {view === 'list' && <div className="actions">
@@ -116,7 +129,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
 
       {pgs && view === 'map' && (
         <div className="map-wrap">
-          <MapView pgs={list} activeId={active?.id} onSelect={setActive} center={f.has('near') ? me : null} height="100%" />
+          <MapView pgs={list} activeId={active?.id} onSelect={setActive} center={me} height="100%" />
           <div className="legend"><span className="pin pin-verified">4.2</span> Verified <span className="pin pin-web">★4.0</span> Not yet verified</div>
           {active && <div className="map-card"><button className="map-card-x" onClick={() => setActive(null)}>✕</button><PGCard pg={active} onOpen={open} compact /></div>}
         </div>
@@ -128,7 +141,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
             <section>
               <div className="section-head">
                 <h2>Trusted PGs</h2>
-                <p>Visited & audited by the SafePlate team, rated by residents</p>
+                <p>Checked in person by our team</p>
               </div>
               {verified.map(p => <PGCard key={p.id} pg={p} onOpen={open} />)}
             </section>
@@ -137,7 +150,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
             <section>
               <div className="section-head">
                 <h2>Rated by residents <small className="count">{rated.length}</small></h2>
-                <p>Real ratings from people living there · not yet verified by the SafePlate team</p>
+                <p>Real residents · not checked by our team yet</p>
               </div>
               <div className="grid-2">{rated.map(p => <PGCard key={p.id} pg={p} onOpen={open} compact />)}</div>
             </section>
@@ -145,19 +158,19 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
           {others.length > 0 && (
             <section>
               <div className="section-head">
-                <h2>{f.has('near') && me ? 'Nearest options' : 'More options'} <small className="count">{others.length}</small></h2>
-                <p>Not yet onboarded or verified by SafePlate · ratings are public reviews from the web</p>
+                <h2>{near ? 'Near you' : 'More options'} <small className="count">{others.length}</small></h2>
+                <p>Web ratings · not verified by SafePlate yet</p>
               </div>
               <div className="grid-2">{others.slice(0, shown).map(p => <PGCard key={p.id} pg={p} onOpen={open} compact />)}</div>
               {others.length > shown && <button className="btn btn-outline btn-block" onClick={() => setShown(shown + PAGE)}>Show more ({others.length - shown} left)</button>}
             </section>
           )}
-          {list.length === 0 && (f.has('verified') ? (
+          {list.length === 0 && (filt.trust.includes('verified') ? (
             <div className="empty">
               <p><b>No PG is verified by our team yet.</b><br />"Verified" means the SafePlate team visited and checked the kitchen, water, hygiene and security. Resident ratings show in "Rated by residents".</p>
-              <button className="btn btn-outline" onClick={() => { const n = new Set(f); n.delete('verified'); n.add('rated'); setF(n) }}>See PGs rated by residents</button>
+              <button className="btn btn-outline" onClick={() => setFilt(x => ({ ...x, trust: ['rated'] }))}>See PGs rated by residents</button>
             </div>
-          ) : <div className="empty">No PGs match this yet.</div>)}
+          ) : <div className="empty"><p>No PGs match this yet.</p>{nf > 0 && <button className="btn btn-outline" onClick={() => setFilt(x => ({ ...DEFAULT_FILTERS, sort: x.sort }))}>Clear filters</button>}</div>)}
 
           <footer className="foot">
             {user && <div>Signed in as {user} · <a onClick={onSignOut}>Sign out</a></div>}
@@ -165,6 +178,8 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
           </footer>
         </main>
       )}
+      <FilterSheet open={showFilters} value={filt} count={countFilters} hasLocation={!!me} onClose={() => setShowFilters(false)}
+        onApply={(v) => { setFilt(v); setShown(PAGE); setShowFilters(false); track('filters_apply', null, { n: countFilters(v), sort: v.sort }) }} />
       <AreaSheet open={ask} onClose={() => setAsk(false)} onDone={(m) => { setAsk(false); flash(m) }} initial={q} />
       <Toast msg={toast} />
     </div>

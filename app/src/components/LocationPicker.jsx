@@ -15,7 +15,7 @@ const shortAddr = (d) => (d?.display_name || '').split(', ')
   .filter(s => !/^(india|haryana|\d{6}|.*district)$/i.test(s.trim())).slice(0, 4).join(', ')
 export const mapsLink = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
 
-export default function LocationPicker({ initial, onPick, onClose }) {
+export default function LocationPicker({ initial, onPick, onClose, title = 'Set PG location', label = 'PG location' }) {
   const el = useRef(null)
   const map = useRef(null)
   const [addr, setAddr] = useState('')
@@ -83,7 +83,7 @@ export default function LocationPicker({ initial, onPick, onClose }) {
 
   return (
     <div className="picker">
-      <header className="top simple"><button type="button" className="icon-btn" onClick={onClose}>‹</button><b>Set PG location</b><span /></header>
+      <header className="top simple"><button type="button" className="icon-btn" onClick={onClose}>‹</button><b>{title}</b><span /></header>
       <div className="picker-search">
         <input className="input" placeholder="🔎 Search society, landmark or sector…" value={q} onChange={e => setQ(e.target.value)} />
         {results.length > 0 && (
@@ -98,8 +98,8 @@ export default function LocationPicker({ initial, onPick, onClose }) {
         <button type="button" className="picker-me" onClick={() => locate(false)} disabled={locating}>{locating ? '…' : '◎'} Use my location</button>
       </div>
       <div className="picker-card">
-        <small>PG location</small>
-        <b>{moving ? 'Locating…' : addr || 'Move the map to place the pin on your PG'}</b>
+        <small>{label}</small>
+        <b>{moving ? 'Locating…' : addr || 'Move the map to place the pin'}</b>
         {msg && <div className="notice error small">{msg}</div>}
         <button type="button" className="btn btn-primary btn-block btn-lg" disabled={moving || !addr} onClick={confirm}>Confirm location</button>
       </div>
