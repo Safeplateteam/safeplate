@@ -113,7 +113,7 @@ function Proof({ pg, demo, code, proof, onProof }) {
     setBusy('location')
     try {
       if (pg.lat == null) throw new Error("This PG isn't on the map yet. Use your rent receipt instead.")
-      const p = await gps({ accurate: true })
+      const p = await gps({ accurate: true, fresh: true })
       const d = km([p.lat, p.lng], [pg.lat, pg.lng]) * 1000
       if (d > 150) throw new Error(`You seem to be ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'} away. Try again from inside the PG, or use your rent receipt.`)
       onProof({ kind: 'location', lat: p.lat, lng: p.lng })

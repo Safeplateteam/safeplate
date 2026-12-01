@@ -14,7 +14,7 @@ export default function LocationGate({ onDone, onSkip, canClose }) {
   const useMine = async () => {
     setBusy(true); setErr('')
     try {
-      const p = await gps({ accurate: true })
+      const p = await gps({ accurate: true, fresh: true })
       const loc = { ...p, label: await areaName(p.lat, p.lng), source: 'gps' }
       saveLocation(loc); track('location_gps'); onDone(loc)
     } catch (x) { setErr(x.message + '. You can search an area instead.'); track('location_denied') } finally { setBusy(false) }

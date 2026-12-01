@@ -4,7 +4,7 @@ import MapView from '../components/MapView.jsx'
 import { Sheet, Toast } from '../components/ui.jsx'
 import FilterSheet, { DEFAULT_FILTERS, countFilters } from '../components/FilterSheet.jsx'
 import LocationGate from '../components/LocationGate.jsx'
-import { savedLocation, saveLocation, skippedRecently, permissionGranted, gps, areaName } from '../lib/location.js'
+import { savedLocation, saveLocation, skippedRecently, currentLocation } from '../lib/location.js'
 import { pushBack } from '../lib/back.js'
 import { track, requestArea, owner as ownerApi } from '../lib/api.js'
 import { OWNER_STEPS } from '../lib/constants.js'
@@ -28,12 +28,20 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
   const [loc, setLoc] = useState(savedLocation)
   const [gate, setGate] = useState(() => !savedLocation() && !skippedRecently())
   const me = loc ? [loc.lat, loc.lng] : null
-  useEffect(() => {   // already allowed → quietly refresh to where the phone is now
-    if (loc?.source !== 'gps') return
-    permissionGranted().then(ok => ok && gps().then(async p => {
-      if (km([p.lat, p.lng], me) < 0.3) return
-      const l = { ...p, label: await areaName(p.lat, p.lng), source: 'gps' }; saveLocation(l); setLoc(l)
-    }).catch(() => {}))
+  // every time the app opens: fetch where the phone is now (like delivery apps), not the last saved place
+  const [locating, setLocating] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const run = () => {
+      setLocating(true)
+      currentLocation(savedLocation()).then(l => {
+        if (!alive || !l) return
+        saveLocation(l); setLoc(l); setFilt(x => ({ ...x, sort: x.sort === 'best' && !loc ? 'near' : x.sort }))
+      }).catch(() => {}).finally(() => alive && setLocating(false))
+    }
+    run()
+    window.addEventListener('sp-relocate', run)
+    return () => { alive = false; window.removeEventListener('sp-relocate', run) }
   }, []) // eslint-disable-line
   const [filt, setFilt] = useState(() => ({ ...DEFAULT_FILTERS, sort: savedLocation() ? 'near' : 'best' }))
   const [showFilters, setShowFilters] = useState(false)
@@ -86,7 +94,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
         <img className="brand-dot" src="./icon.svg" alt="SafePlate" onClick={onHome} />
         <button className="loc-btn" onClick={() => { setGate(true); track('location_change') }}>
           <b>📍 {loc ? loc.label : 'Set your location'} <span className="caret">▾</span></b>
-          <small>{loc ? 'Showing PGs near here' : 'See PGs near you first'}</small>
+          <small>{locating ? 'Finding your current location…' : loc ? (loc.source === 'gps' ? 'Your current location' : 'Showing PGs near here') : 'See PGs near you first'}</small>
         </button>
         <div className="seg">
           <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>List</button>
