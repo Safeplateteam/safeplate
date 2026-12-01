@@ -13,7 +13,7 @@ export const PILLARS = [
     question: 'How clean is the PG?',
     issues: [
       ['dirty_linen', 'Dirty mats / curtains'], ['dust', 'Dusty rooms'], ['cockroaches', 'Cockroaches'],
-      ['rats', 'Rats'], ['ants_lizards', 'Ants / lizards'], ['dirty_kitchen', 'Dirty kitchen'],
+      ['rats', 'Rats'], ['ants_lizards', 'Ants / lizards'], ['dirty_kitchen', 'Dirty kitchen'], ['dirty_washrooms', 'Dirty washrooms'],
     ],
   },
   {
@@ -21,7 +21,7 @@ export const PILLARS = [
     question: 'How are the facilities & service?',
     issues: [
       ['no_washing_machine', 'Washing machine issues'], ['no_fridge', 'No / broken fridge'], ['no_parking', 'No parking'],
-      ['slow_service', 'Slow service'], ['repairs_pending', 'Repairs never done'],
+      ['slow_service', 'Slow service'], ['repairs_pending', 'Repairs never done'], ['bad_wifi', 'Wi-Fi drops'], ['power_cuts', 'Power cuts, no backup'],
     ],
   },
   {

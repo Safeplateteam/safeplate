@@ -9,6 +9,7 @@ import Login from './components/Login.jsx'
 import Landing from './components/Landing.jsx'
 import Home from './pages/Home.jsx'
 import PGDetail from './pages/PGDetail.jsx'
+import ReviewGame from './components/ReviewGame.jsx'
 import ReviewForm from './pages/ReviewForm.jsx'
 import Admin from './pages/Admin.jsx'
 import Poster from './pages/Poster.jsx'
@@ -160,6 +161,11 @@ export default function App() {
   function screen() {
     if (route.name === 'admin') return <Admin pgs={pgs} refresh={refresh} />
     if (route.name === 'poster') return <Poster pgs={pgs} id={route.id} />
+    // demo of the game-style review (nothing saved): #/try-review
+    if (route.name === 'try-review') {
+      const demoPg = (route.query.pg && pgs?.find(p => p.id === route.query.pg)) || pgs?.find(p => p.sector === '30') || { name: 'Your PG', sector: '30' }
+      return <ReviewGame key={demoPg.id || 'demo'} pg={demoPg} pgs={pgs} demo onBack={() => goBack('/')} />
+    }
     if (user === undefined) return <div className="page center"><img src="./icon.svg" alt="" style={{ width: 64, opacity: .8 }} /></div>
     if (!entered) return <Landing pgs={pgs} user={user} onChoose={choose} />
     if (!user) return <Login onDone={setUser} />
