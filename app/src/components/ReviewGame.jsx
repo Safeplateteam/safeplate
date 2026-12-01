@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { PILLARS, ISSUE_LABEL, POSITIVE } from '../lib/constants.js'
-import { STATEMENTS, scoresFrom, tagsFrom, tagsFromSpeech, personality, badgesFor, mergeTags } from '../lib/game.js'
+import { STATEMENTS, scoresFrom, tagsFrom, tagsFromSpeech, personality, badgesFor, mergeTags, OPPOSITE, QUICK_TAGS } from '../lib/game.js'
 import { unlock, sfx, startMusic, stopMusic, stopVoice, setVoice, setMusic, isVoiceOn, isMusicOn, onSoundChange } from '../lib/sound.js'
 import { track, submitReview, proofImage, uploadPhoto } from '../lib/api.js'
 import { gps } from '../lib/location.js'
@@ -32,8 +32,16 @@ export default function ReviewGame({ pg, pgs, demo, code, onBack, onSubmitted })
   const secs = Math.round(((finishedAt || now) - t0.current) / 1000)
 
   const swipeTags = useMemo(() => tagsFrom(answers), [answers])
-  const voiceTags = useMemo(() => tagsFromSpeech(rant), [rant])
-  const allTags = useMemo(() => mergeTags(swipeTags, voiceTags), [swipeTags, voiceTags])
+  const heard = useMemo(() => tagsFromSpeech(rant), [rant])
+  // tick-box fixes: what the user added / removed by hand win over what Mishti heard
+  const [fix, setFix] = useState({ add: [], remove: [] })
+  const voiceTags = useMemo(() => new Set([...heard, ...fix.add].filter(t => !fix.remove.includes(t))), [heard, fix])
+  const allTags = useMemo(() => { const t = mergeTags(swipeTags, voiceTags); fix.remove.forEach(x => t.delete(x)); return t }, [swipeTags, voiceTags, fix])
+  const toggleTag = (t) => setFix(f => {
+    const on = voiceTags.has(t), opp = OPPOSITE[t]
+    if (on) return { add: f.add.filter(x => x !== t), remove: [...f.remove, t] }
+    return { add: [...f.add.filter(x => x !== opp), t], remove: [...f.remove.filter(x => x !== t), ...(opp && voiceTags.has(opp) ? [opp] : [])] }
+  })
   const scores = useMemo(() => scoresFrom(answers), [answers])
 
   const progress = (STEPS.indexOf(step) + (step === 'swipe' ? Object.keys(answers).length / STATEMENTS.length : 0)) / (STEPS.length - 1)
@@ -71,7 +79,7 @@ export default function ReviewGame({ pg, pgs, demo, code, onBack, onSubmitted })
       {step === 'start' && <Start pg={pg} onStart={begin} />}
       {step === 'proof' && <Proof pg={pg} demo={demo} code={code} proof={proof} onProof={(p) => { setProof(p); sfx('tada'); setTimeout(() => setStep('swipe'), 2600) }} />}
       {step === 'swipe' && <Swipe answers={answers} setAnswers={setAnswers} onDone={() => setStep('rant')} />}
-      {step === 'rant' && <Rant text={rant} setText={setRant} tags={voiceTags} onDone={() => { sfx('whoosh'); setStep('last') }} />}
+      {step === 'rant' && <Rant text={rant} setText={setRant} heard={heard} tags={voiceTags} onToggle={toggleTag} onDone={() => { sfx('whoosh'); setStep('last') }} />}
       {step === 'last' && <Last v={last} set={setLast} sending={sending} err={sendErr} onDone={() => { sfx('whoosh'); finish() }} />}
       {step === 'result' && <Result pg={pg} pgs={pgs} scores={scores} tags={allTags} secs={secs} rant={rant} last={last} demo={demo} pending={proof?.kind === 'document'} onBack={onBack} />}
     </div>
@@ -142,53 +150,71 @@ function Proof({ pg, demo, code, proof, onProof }) {
 }
 
 // ── 2. Swipe the truth ──
+// Mishti reacts to the card you just answered while it's still on screen, then the next card comes in.
+const PROMPTS = ['Sach bolo! 👉', 'Hmm, ye wala? 🤔', 'Next one! 👀', 'Honest answer please 😇', 'Chalo, ye batao 👇', 'Almost there! 💪']
 function Swipe({ answers, setAnswers, onDone }) {
   const i = Object.keys(answers).length
   const card = STATEMENTS[i]
   const [dx, setDx] = useState(0)
+  const [pending, setPending] = useState(null)   // { a } while Mishti reacts to this card
   const [quip, setQuip] = useState({ clip: 'swipe_start', mood: 'happy', n: 0 })
   const start = useRef(null)
+  const timer = useRef(null)
+  const reacted = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => { if (i >= STATEMENTS.length) { sfx('drum'); const t = setTimeout(onDone, 2400); return () => clearTimeout(t) } }, [i]) // eslint-disable-line
   if (!card) return <div className="game-body"><Mascot mood="laugh" clip="swipe_done" /></div>
 
   const answer = (a) => {
-    setAnswers(x => ({ ...x, [i]: a })); setDx(0)
+    if (pending) return
+    setPending({ a }); setDx(0)
     if (a != null) {
       const good = a === card.good
       sfx(good ? pick('pop', 'ding') : pick('boing', 'sad'))
       setQuip(q => ({ clip: `q${i}_${good ? 'good' : 'bad'}`, mood: good ? 'laugh' : (card.p === 'security' ? 'wow' : 'sad'), n: q.n + 1 }))
     } else { sfx('whoosh'); setQuip(q => ({ clip: pick('skip_1', 'skip_2'), mood: 'think', n: q.n + 1 })) }
+    // react on the same card; move on when Mishti finishes (at least 1.1 s, at most 3.2 s)
+    const t0 = Date.now(); let moved = false
+    const next = () => {
+      if (moved) return; moved = true; clearTimeout(timer.current)
+      setAnswers(x => ({ ...x, [i]: a })); setPending(null)
+      if (i + 1 < STATEMENTS.length) setQuip(q => ({ clip: null, text: PROMPTS[(i + 1) % PROMPTS.length], mood: 'happy', n: q.n + 1 }))
+    }
+    reacted.current = () => { const wait = 1100 - (Date.now() - t0); wait > 0 ? (timer.current = setTimeout(next, wait)) : next() }
+    timer.current = setTimeout(next, 3200)
   }
   const up = () => { if (start.current == null) return; start.current = null; if (dx > 90) answer(true); else if (dx < -90) answer(false); else setDx(0) }
+  const fly = pending ? (pending.a === true ? ' fly-right' : pending.a === false ? ' fly-left' : ' fly-down') : ''
   return (
     <div className="game-body">
-      <Mascot key={quip.n} mood={quip.mood} clip={quip.clip} size={92} />
+      <Mascot key={quip.n} mood={quip.mood} clip={quip.clip} text={quip.text} size={92} onEnd={() => { if (pending) reacted.current?.() }} />
       <div className="swipe-head"><span>{ICON[card.p]} {PILLARS.find(p => p.key === card.p).label}</span><span>{i + 1} / {STATEMENTS.length}</span></div>
       <div className="swipe-stack">
         {STATEMENTS[i + 1] && <div className="swipe-card under">{STATEMENTS[i + 1].text}</div>}
-        <div key={i} className="swipe-card"
-          style={{ transform: `translateX(${dx}px) rotate(${dx / 14}deg)`, transition: start.current == null ? 'transform .25s' : 'none' }}
-          onPointerDown={e => { start.current = e.clientX - dx; e.currentTarget.setPointerCapture(e.pointerId) }}
+        <div key={i} className={'swipe-card' + fly}
+          style={pending ? undefined : { transform: `translateX(${dx}px) rotate(${dx / 14}deg)`, transition: start.current == null ? 'transform .25s' : 'none' }}
+          onPointerDown={e => { if (pending) return; start.current = e.clientX - dx; e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => { if (start.current != null) setDx(e.clientX - start.current) }}
           onPointerUp={up} onPointerCancel={up}>
-          {dx > 40 && <span className="stamp yes">SO TRUE</span>}
-          {dx < -40 && <span className="stamp no">NOPE</span>}
+          {(pending?.a === true || (!pending && dx > 40)) && <span className="stamp yes">SO TRUE</span>}
+          {(pending?.a === false || (!pending && dx < -40)) && <span className="stamp no">NOPE</span>}
+          {pending && pending.a == null && <span className="stamp skip">SKIP</span>}
           <div className="sc-icon">{ICON[card.p]}</div>
           <div className="sc-text">{card.text}</div>
           <small className="muted">Swipe right if true, left if not</small>
         </div>
       </div>
-      <div className="swipe-btns">
-        <button className="sw-no" onClick={() => answer(false)}>✕<small>Nope</small></button>
-        <button className="sw-skip" onClick={() => answer(null)}>Not sure</button>
-        <button className="sw-yes" onClick={() => answer(true)}>✓<small>So true</small></button>
+      <div className={'swipe-btns' + (pending ? ' wait' : '')}>
+        <button className="sw-no" disabled={!!pending} onClick={() => answer(false)}>✕<small>Nope</small></button>
+        <button className="sw-skip" disabled={!!pending} onClick={() => answer(null)}>Not sure</button>
+        <button className="sw-yes" disabled={!!pending} onClick={() => answer(true)}>✓<small>So true</small></button>
       </div>
     </div>
   )
 }
 
 // ── 3. Rant mode: speak, tags appear ──
-function Rant({ text, setText, tags, onDone }) {
+function Rant({ text, setText, heard, tags, onToggle, onDone }) {
   const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)
   const [on, setOn] = useState(false)
   const [interim, setInterim] = useState('')
@@ -196,11 +222,11 @@ function Rant({ text, setText, tags, onDone }) {
   const seen = useRef(new Set())
   const [said, setSaid] = useState({ clip: 'rant_start', mood: 'listen' })
   useEffect(() => {
-    for (const t of tags) if (!seen.current.has(t)) {
+    for (const t of heard) if (!seen.current.has(t)) {
       seen.current.add(t); sfx('pop')
       setSaid({ clip: 'noted_' + t, mood: POSITIVE.has(t) ? 'laugh' : 'wow' })
     }
-  }, [tags])
+  }, [heard])
   useEffect(() => () => rec.current?.stop(), [])
   const toggle = () => {
     if (on) { rec.current?.stop(); startMusic(); return }
@@ -225,8 +251,16 @@ function Rant({ text, setText, tags, onDone }) {
       ) : <p className="small muted">Tip: use the 🎤 on your keyboard to speak instead of typing.</p>}
       <textarea className="input rant-box" rows={3} maxLength={800} placeholder="Khana theek hai, but wifi raat ko band…"
         value={text + (interim ? ' ' + interim : '')} onChange={e => setText(e.target.value)} />
-      <div className="tag-pop">
-        {[...tags].map(t => <span key={t} className={'tg ' + (POSITIVE.has(t) ? 'good' : 'bad')}>{POSITIVE.has(t) ? '👍' : '⚠️'} {ISSUE_LABEL[t] || t}</span>)}
+      <div className="fix-tags">
+        <small>{text.trim() ? 'Did Mishti get it right? Tap to fix' : 'Or just tick what\'s true'}</small>
+        <div className="tag-pop">
+          {[...new Set([...tags, ...QUICK_TAGS])].map(t => {
+            const on = tags.has(t)
+            return <button key={t} type="button" className={'tg tick' + (on ? ' on ' + (POSITIVE.has(t) ? 'good' : 'bad') : '')} onClick={() => { onToggle(t); sfx(on ? 'whoosh' : 'pop') }}>
+              <i>{on ? '✓' : ''}</i>{POSITIVE.has(t) ? '👍' : '⚠️'} {ISSUE_LABEL[t] || t}
+            </button>
+          })}
+        </div>
       </div>
       <p className="small muted">🔒 Your voice is never recorded or saved, only the text.</p>
       <button className="btn btn-primary btn-block btn-lg" onClick={() => { rec.current?.stop(); onDone() }}>{text.trim() ? 'Next' : 'Skip'}</button>

@@ -4,19 +4,20 @@ import { playClip, lineText } from '../lib/sound.js'
 // Mishti — SafePlate's cartoon guide (original drawing). She speaks pre-recorded clips (see lib/sound.js).
 // mood: happy | wow | laugh | sad | think | wave | listen
 // clip: id from voicelines.json (bubble text comes from it unless `text` is given); then: clip to play right after
-export default function Mascot({ mood = 'happy', clip, text, then, speak = true, size = 120 }) {
+export default function Mascot({ mood = 'happy', clip, text, then, speak = true, size = 120, onEnd }) {
   const [talking, setTalking] = useState(false)
   const [bubble, setBubble] = useState(text || lineText(clip))
   useEffect(() => {
     setBubble(text || lineText(clip))
-    if (!clip || !speak) return
+    if (!clip || !speak) { onEnd?.(); return }
     playClip(clip, {
       onStart: () => setTalking(true),
       onEnd: () => {
         setTalking(false)
+        if (!then) onEnd?.()
         if (then) {
           setBubble(then.startsWith('p_') ? `This PG's personality: ${lineText(then)}!` : lineText(then))
-          playClip(then, { onStart: () => setTalking(true), onEnd: () => setTalking(false) })
+          playClip(then, { onStart: () => setTalking(true), onEnd: () => { setTalking(false); onEnd?.() } })
         }
       },
     })

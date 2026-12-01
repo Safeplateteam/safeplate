@@ -35,42 +35,52 @@ export function tagsFrom(answers) {
 }
 
 // ── Rant mode: Hindi / English / Hinglish keywords → tags ──
-const NEG = /\b(nahi|nahin|nhi|na|no|not|never|band|bandh|slow|bekar|bekaar|kharab|ganda|gandi|gande|dirty|bad|worst|bura|buri|smell|badbu|chala jata|chali jati|jaati|jata|rude|problem|issue|cockroach\w*|keed[ae]|chuh[ae]|rats?|lizards?|chipkali|leak\w*|toota|tooti|broken)\b|n't/i
+// negative / positive / neutral words, in Roman Hinglish and Devanagari
+const NEG = /\b(nahi|nahin|nhi|nai|no|not|never|band|bandh|slow|bekar|bekaar|kharab|kharaab|ganda|gandi|gande|dirty|bad|worst|bura|buri|smell|smelly|badbu|chala jata|chali jati|jaati|jata|rude|problem|issue|dikkat|pareshani|cockroach\w*|keed[ae]|chuh[ae]|rats?|lizards?|chipkali|leak\w*|toota|tooti|broken|unsafe|darr?|dar lagta|risky)\b|n't|नहीं|खराब|गंदा|गंदी|बेकार|डर/i
+const POS = /\b(achha|accha|acha|achcha|achchha|acchha|achhi|achhe|acchi|acche|achi|ache|achchi|badiya|badhiya|mast|tasty|testy|good|great|nice|best|awesome|superb|excellent|perfect|zabardast|shandar|clean|saaf|safe|secure|surakshit|helpful|fast|strong|ekdum|amazing|love|pasand)\b|अच्छा|अच्छी|बढ़िया|मस्त|साफ|सुरक्षित|स्वादिष्ट/i
+const NEUTRAL = /\b(ok|okay|okey|theek|thik|thik thak|chalta|chalega|average|fine|normal|comparatively|so so|thoda|thodi|manageable|decent)\b|ठीक/i
 const TOPICS = [
-  { re: /cockroach|cockroches|kokroch|कॉकरोच|keede|keeda/i, neg: 'cockroaches', pos: 'no_pests', negOnly: true },
-  { re: /\brat|chuha|chuhe/i, neg: 'rats', negOnly: true },
-  { re: /\bant\b|ants|lizard|chipkali/i, neg: 'ants_lizards', negOnly: true },
-  { re: /wi-?fi|internet|\bnet\b/i, neg: 'bad_wifi', pos: 'good_wifi' },
-  { re: /bijli|light|power|electricity|inverter|backup/i, neg: 'power_cuts', pos: 'power_backup_ok' },
-  { re: /washing|machine/i, neg: 'no_washing_machine', pos: 'washing_machine_ok' },
-  { re: /\boil|oily|tel\b/i, neg: 'oily', posOnly: false, always: 'oily' },
-  { re: /stale|basi|baasi/i, always: 'stale_food' },
-  { re: /same menu|roz same|daily same|wahi khana/i, always: 'less_variety' },
-  { re: /paani|pani|water|\bro\b/i, neg: 'bad_water', pos: 'clean_water' },
-  { re: /khana|food|dal|roti|chapati|sabzi|sabji|meal|breakfast|dinner|lunch/i, neg: null, pos: 'tasty', posWords: /tasty|accha|achha|acha|badiya|badhiya|mast|good|great|amazing|ghar jaisa/i },
-  { re: /bathroom|washroom|toilet|loo/i, neg: 'dirty_washrooms', pos: 'clean_washrooms' },
-  { re: /saaf|clean|safai|cleaning/i, neg: 'dust', pos: 'clean_rooms' },
-  { re: /guard|chowkidar|watchman/i, neg: 'no_guard', pos: 'guard_present' },
-  { re: /cctv|camera/i, neg: 'cctv_broken', pos: 'cctv_works' },
-  { re: /safe|safety|secure|darr|dar lagta|unsafe/i, neg: 'unsafe_area', pos: 'safe_area', negWords: /unsafe|darr|dar lagta|not safe|safe nahi/i },
-  { re: /owner|uncle|aunty|aunty ji|bhaiya|staff|manager/i, neg: 'slow_service', pos: 'helpful_staff', posWords: /helpful|accha|achha|nice|sweet|good|caring/i },
-  { re: /repair|fix|plumber|electrician/i, neg: 'repairs_pending', pos: 'quick_repairs' },
+  { re: /cockroach|cockroches|kokroch|कॉकरोच|keede|keeda|कीड़े/i, neg: 'cockroaches', pos: 'no_pests', negOnly: true },
+  { re: /\brat|chuha|chuhe|चूहे/i, neg: 'rats', negOnly: true },
+  { re: /\bant\b|ants|lizard|chipkali|छिपकली/i, neg: 'ants_lizards', negOnly: true },
+  { re: /wi-?fi|internet|\bnet\b|वाई ?फाई/i, neg: 'bad_wifi', pos: 'good_wifi' },
+  { re: /bijli|light|power|electricity|inverter|backup|बिजली/i, neg: 'power_cuts', pos: 'power_backup_ok' },
+  { re: /washing|machine|laundry/i, neg: 'no_washing_machine', pos: 'washing_machine_ok' },
+  { re: /\boil|oily|tel\b|तेल/i, always: 'oily' },
+  { re: /stale|basi|baasi|बासी/i, always: 'stale_food' },
+  { re: /same menu|roz same|daily same|wahi khana|roz wahi/i, always: 'less_variety' },
+  { re: /paani|pani|water|\bro\b|पानी/i, neg: 'bad_water', pos: 'clean_water' },
+  { re: /khana|food|dal|roti|chapati|sabzi|sabji|meal|breakfast|dinner|lunch|खाना|दाल|रोटी/i, neg: null, pos: 'tasty' },
+  { re: /bathroom|washroom|toilet|loo|बाथरूम|टॉयलेट/i, neg: 'dirty_washrooms', pos: 'clean_washrooms' },
+  { re: /saaf|clean|safai|cleaning|सफाई|साफ/i, neg: 'dust', pos: 'clean_rooms' },
+  { re: /guard|chowkidar|watchman|गार्ड/i, neg: 'no_guard', pos: 'guard_present', presence: true },
+  { re: /cctv|camera|कैमरा/i, neg: 'cctv_broken', pos: 'cctv_works', presence: true },
+  { re: /safe|safety|secure|security|suraksha|surakshit|darr|dar lagta|unsafe|सुरक्षित|सेफ|डर/i, neg: 'unsafe_area', pos: 'safe_area' },
+  { re: /owner|uncle|aunty|bhaiya|staff|manager|मालिक/i, neg: 'slow_service', pos: 'helpful_staff' },
+  { re: /repair|fix|plumber|electrician|मरम्मत/i, neg: 'repairs_pending', pos: 'quick_repairs' },
 ]
-// split into short clauses so "khana accha but wifi band" tags each part on its own
+// split into short clauses so "khana accha but toilet okay" tags each part on its own.
+// A clause needs a clearly good word to count as good; "okay / theek / comparatively" add nothing.
 export function tagsFromSpeech(text) {
   const t = new Set()
-  for (const part of String(text).split(/[,.!?;]| but | par | lekin | aur | and | magar /i)) {
+  for (const part of String(text).split(/[,.!?;।]| but | par | per | lekin | aur | and | magar | however | लेकिन | पर | और | मगर /i)) {
+    const negative = NEG.test(part), positive = POS.test(part), neutral = NEUTRAL.test(part)
     for (const k of TOPICS) {
       if (!k.re.test(part)) continue
       if (k.always) { t.add(k.always); continue }
-      const negative = k.negWords ? k.negWords.test(part) : NEG.test(part)
-      if (k.negOnly) { if (!/\bno\b|nahi|nhi|koi nahi|free/i.test(part)) t.add(k.neg); else if (k.pos) t.add(k.pos); continue }
-      if (negative) { if (k.neg) t.add(k.neg) }
-      else if (k.posWords ? k.posWords.test(part) : true) { if (k.pos) t.add(k.pos) }
+      if (k.negOnly) { if (/\bno\b|nahi|nhi|koi nahi|free|नहीं/i.test(part)) { if (k.pos) t.add(k.pos) } else t.add(k.neg); continue }
+      if (negative) { if (k.neg) t.add(k.neg); continue }
+      if (k.presence) { t.add(k.pos); continue }   // "guard rehta hai" = there is a guard
+      if (positive && !neutral) { if (k.pos) t.add(k.pos) }
+      else if (positive && neutral && /\b(bahut|very|ekdum|really|super)\b/i.test(part)) { if (k.pos) t.add(k.pos) }
     }
   }
   return t
 }
+
+// quick tick-boxes under the voice box, so people can fix what Mishti heard
+export const QUICK_TAGS = ['safe_area', 'unsafe_area', 'clean_rooms', 'dirty_washrooms', 'tasty', 'stale_food', 'good_wifi', 'bad_wifi',
+  'helpful_staff', 'cockroaches', 'power_backup_ok', 'power_cuts']
 
 // ── PG personality from the four scores ──
 export function personality({ food: f, hygiene: h, amenities: a, security: s }) {
