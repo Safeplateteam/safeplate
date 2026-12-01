@@ -108,3 +108,18 @@ export function blip(up = true) {
   } catch {}
   try { navigator.vibrate?.(up ? 12 : [8, 30, 8]) } catch {}
 }
+
+// opposite tags (e.g. clean_washrooms ↔ dirty_washrooms): when voice and swipe disagree, the voice wins
+export const OPPOSITE = (() => {
+  const o = {}
+  const pair = (a, b) => { if (a && b) { o[a] = b; o[b] = a } }
+  STATEMENTS.forEach(s => pair(s.yes, s.no))
+  TOPICS.forEach(t => pair(t.neg, t.pos))
+  pair('tasty', 'stale_food'); pair('good_variety', 'less_variety')
+  return o
+})()
+export function mergeTags(swipe, voice) {
+  const t = new Set(swipe)
+  for (const v of voice) { if (OPPOSITE[v]) t.delete(OPPOSITE[v]); t.add(v) }
+  return t
+}

@@ -122,11 +122,13 @@ export default function Admin({ pgs, refresh }) {
 
       {tab === 'reviews' && (
         <div className="pad">
+          <ReviewChecks pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />
+          <h3>All recent reviews</h3>
           {dash.recent_reviews.length === 0 && <p className="muted">No reviews yet.</p>}
           {dash.recent_reviews.map(r => (
             <div key={r.id} className={'admin-review' + (r.hidden ? ' hidden' : '')}>
               <div className="row-between"><b>{r.pg}</b><small>{timeAgo(r.created_at)}</small></div>
-              <div className="small">{r.name} · {r.phone} {r.is_resident && '· QR resident'}</div>
+              <div className="small">{r.name}{r.anonymous ? ' (anonymous)' : ''} · {r.phone} · {r.proof ? `proof: ${r.proof}` : 'no proof'}{r.status !== 'published' ? ` · ${r.status}` : ''}</div>
               <div className="small">🥘{r.food} 🧹{r.hygiene} 🛠️{r.amenities} 🔒{r.security}</div>
               {r.comment && <p className="small">{r.comment}</p>}
               <button className="btn btn-small btn-ghost" onClick={async () => { await admin.hideReview(pass, r.id, !r.hidden); await load(); await refresh() }}>
@@ -338,6 +340,65 @@ function PgEditor({ pass, pg, onClose }) {
         {err && <div className="notice error">{err}</div>}
         <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? 'Saving…' : 'Save PG'}</button>
       </form>
+    </div>
+  )
+}
+
+// Team checks: rent-receipt reviews waiting, reported reviews, older reviews without proof
+function ReviewChecks({ pass, flash, onChange }) {
+  const [q, setQ] = useState(null)
+  const [img, setImg] = useState({})
+  const load = () => admin.reviewQueue(pass).then(setQ).catch(e => flash(e.message))
+  useEffect(() => { load() }, []) // eslint-disable-line
+  if (!q) return <p className="muted">Loading checks…</p>
+  const decide = async (id, ok) => { await admin.decideReview(pass, id, ok); flash(ok ? 'Review published, receipt deleted' : 'Review rejected, receipt deleted'); await load(); await onChange() }
+  const verify = async (id) => { await admin.teamVerify(pass, id); flash('Marked as checked by team'); await load(); await onChange() }
+  const hide = async (id) => { await admin.hideReview(pass, id, true); flash('Review hidden'); await load(); await onChange() }
+  return (
+    <div className="checks">
+      <h3>📄 Rent receipts to check ({q.pending.length})</h3>
+      {q.pending.length === 0 && <p className="muted small">Nothing waiting.</p>}
+      {q.pending.map(r => (
+        <div key={r.id} className="admin-review">
+          <div className="row-between"><b>{r.pg}</b><small>{timeAgo(r.created_at)}</small></div>
+          <div className="small">{r.name} · {r.email} · moved in {r.moved_in?.slice(0, 7)}{r.still_living === false ? ' (moved out)' : ''}</div>
+          <div className="small">🥘{r.food} 🧹{r.hygiene} 🛠️{r.amenities} 🔒{r.security}</div>
+          {r.comment && <p className="small">{r.comment}</p>}
+          {img[r.id] ? <img className="proof-img" src={img[r.id]} alt="Rent receipt" /> :
+            <button className="btn btn-small btn-outline" onClick={async () => setImg({ ...img, [r.id]: await admin.reviewProof(pass, r.id) })}>View receipt</button>}
+          <p className="small muted">Check: PG name or address matches, a date in the last few months, a name. Don't save the photo.</p>
+          <div className="admin-actions">
+            <button className="btn btn-small btn-primary" onClick={() => decide(r.id, true)}>✓ Real resident, publish</button>
+            <button className="btn btn-small btn-ghost" onClick={() => decide(r.id, false)}>✕ Reject</button>
+          </div>
+        </div>
+      ))}
+      <h3>⚑ Reported reviews ({q.reported.length})</h3>
+      {q.reported.length === 0 && <p className="muted small">No reports.</p>}
+      {q.reported.map(r => (
+        <div key={r.id} className={'admin-review' + (r.hidden ? ' hidden' : '')}>
+          <div className="row-between"><b>{r.pg}</b><small>{r.n} report{r.n > 1 ? 's' : ''}</small></div>
+          <div className="small">{r.name} · {r.email} · proof: {r.proof || 'none'}</div>
+          {r.comment && <p className="small">{r.comment}</p>}
+          {r.reasons?.length > 0 && <div className="small">Reasons: {r.reasons.join(' · ')}</div>}
+          {!r.hidden && <button className="btn btn-small btn-ghost" onClick={() => hide(r.id)}>Hide this review</button>}
+        </div>
+      ))}
+      {q.unverified.length > 0 && <>
+        <h3>🕰️ Older reviews without proof ({q.unverified.length})</h3>
+        <p className="muted small">Written before resident checks. They don't count in scores until your team confirms them (e.g. you called the person).</p>
+        {q.unverified.map(r => (
+          <div key={r.id} className="admin-review">
+            <div className="row-between"><b>{r.pg}</b><small>{timeAgo(r.created_at)}</small></div>
+            <div className="small">{r.name} · {r.email}</div>
+            {r.comment && <p className="small">{r.comment}</p>}
+            <div className="admin-actions">
+              <button className="btn btn-small btn-outline" onClick={() => verify(r.id)}>✓ Team checked, count it</button>
+              <button className="btn btn-small btn-ghost" onClick={() => hide(r.id)}>Hide</button>
+            </div>
+          </div>
+        ))}
+      </>}
     </div>
   )
 }

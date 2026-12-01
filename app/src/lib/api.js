@@ -78,6 +78,7 @@ export async function requestArea(area) {
 export const addPg = (pg) => rpc('resident_add_pg', { pg })
 // anyone signed in can add photos to a PG that isn't verified yet (max 5 each)
 export const addPgPhotos = (pg, urls) => rpc('add_pg_photos', { pg, urls })
+export const reportReview = (review, reason) => rpc('report_review', { review, reason })
 
 // PG owners (signed in with their email)
 export const owner = {
@@ -116,6 +117,10 @@ export const admin = {
   linkOwnerLead: (pass, lead_id, pg) => rpc('admin_link_owner_lead', { pass, lead_id, pg }),
   ownerFunnel: (pass) => rpc('admin_owner_funnel', { pass }),
   deletePg: (pass, pg) => rpc('admin_delete_pg', { pass, pg }),
+  reviewQueue: (pass) => rpc('admin_review_queue', { pass }),
+  reviewProof: (pass, review) => rpc('admin_review_proof', { pass, review }),
+  decideReview: (pass, review, approve) => rpc('admin_decide_review', { pass, review, approve }),
+  teamVerify: (pass, review) => rpc('admin_team_verify', { pass, review }),
   setArea: (pass, area_id, new_status, new_priority = null) => rpc('admin_set_area', { pass, area_id, new_status, new_priority }),
   addArea: (pass, area, prio = 10) => rpc('admin_add_area', { pass, area, prio }),
 }
@@ -145,6 +150,23 @@ function friendly(msg = '') {
   if (msg.includes('name_check')) return 'Please enter your name (2–40 characters).'
   if (msg.includes('already reviewed')) return 'You have already reviewed this PG.'
   return msg
+}
+
+// rent receipt / agreement → small JPEG data URL, sent privately with the review (never stored publicly)
+export function proofImage(file, max = 1400) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height))
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      let q = 0.75, url = c.toDataURL('image/jpeg', q)
+      while (url.length > 850000 && q > 0.35) { q -= 0.1; url = c.toDataURL('image/jpeg', q) }
+      URL.revokeObjectURL(img.src); resolve(url)
+    }
+    img.onerror = () => reject(new Error('Could not read that photo. Try another one.'))
+    img.src = URL.createObjectURL(file)
+  })
 }
 
 // resize photos on the phone before upload (keeps us inside the free 1 GB)

@@ -578,3 +578,20 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .lg-pin { font-size: 64px; animation: bob 1.6s ease-in-out infinite; z-index: 1; }
 .lg-house { position: absolute; font-size: 30px; animation: pop .6s cubic-bezier(.2,.9,.3,1.5) both; }
 .lg-house.h1 { left: 18%; top: 30%; animation-delay: .2s; } .lg-house.h2 { right: 16%; top: 22%; animation-delay: .4s; } .lg-house.h3 { right: 24%; bottom: 12%; animation-delay: .6s; }
+
+/* PG page: score rings, resident voice, review trust badges */
+.rings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0 4px; }
+.ring { display: grid; justify-items: center; gap: 2px; } .ring span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.say { margin-top: 10px; } .say small { font-weight: 700; color: var(--muted); }
+.link-btn { border: 0; background: none; color: var(--green-2); font-weight: 700; padding: 4px 2px; font-size: 13px; }
+.trust-line { display: block; width: 100%; text-align: left; border: 0; background: var(--green-soft); color: var(--green); font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 10px; margin: 8px 0 4px; }
+.proof-tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: var(--green); background: var(--green-soft); padding: 2px 8px; border-radius: 99px; }
+.proof-tag.grey { color: var(--muted); background: #F2F4F7; }
+.review-head { position: relative; }
+.report-btn { margin-left: auto; border: 0; background: none; color: #98A2B3; font-size: 18px; padding: 4px 8px; align-self: flex-start; }
+.how { display: grid; gap: 10px; } .how > div { display: flex; gap: 12px; align-items: flex-start; } .how > div > span { font-size: 24px; }
+.how p { margin: 0; } .how b { display: block; }
+.report-reasons { margin-bottom: 12px; }
+.game-photos { background: #fff; border: 2px solid #1E293B; border-radius: 16px; padding: 12px 14px; }
+.proof-img { width: 100%; max-height: 420px; object-fit: contain; background: #F2F4F7; border-radius: 10px; margin: 6px 0; }
+.checks h3 { margin: 16px 0 6px; }
