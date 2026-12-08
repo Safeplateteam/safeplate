@@ -107,6 +107,15 @@ export async function uploadPhoto(file, folder = 'reviews') {
 
 // ── admin (team only, passphrase checked inside the database) ──
 export const admin = {
+  // two locks: signed in with a team email + passphrase → 12-hour session key (used as "pass" below)
+  login: async (pass) => { const r = await rpc('admin_login', { pass }); if (r?.error) throw new Error(r.error); return r },
+  logout: (pass) => rpc('admin_logout', { pass }),
+  stats: (pass) => rpc('admin_stats', { pass }),
+  activity: (pass) => rpc('admin_activity', { pass }),
+  users: (pass, q) => rpc('admin_users', { pass, q }),
+  userData: (pass, who) => rpc('admin_user_data', { pass, who }),
+  deletePerson: (pass, who, confirm) => rpc('admin_delete_person', { pass, who, confirm }),
+  exportData: (pass, what) => rpc('admin_export', { pass, what }),
   dashboard: (pass) => rpc('admin_dashboard', { pass }),
   savePg: (pass, pg) => rpc('admin_save_pg', { pass, pg }),
   hideReview: (pass, review_id, is_hidden) => rpc('admin_set_review_hidden', { pass, review_id, is_hidden }),

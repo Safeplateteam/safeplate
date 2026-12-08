@@ -1,39 +1,69 @@
 import React, { useEffect, useState } from 'react'
-import { admin, uploadPhoto } from '../lib/api.js'
+import { admin, uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
+import Login from '../components/Login.jsx'
 import { mapsLink } from '../components/LocationPicker.jsx'
 import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS } from '../lib/constants.js'
 import { VerifiedBadge, Toast, timeAgo } from '../components/ui.jsx'
 import { go } from '../App.jsx'
 
-// Team-only page: #/admin  (protected by the passphrase stored in the database)
+// Team-only page: #/admin
+// Two locks: signed in with an approved team email (email code) + the team passphrase.
+// A correct passphrase gives a 12-hour session key; that key (not the passphrase) is used for every admin action.
+const KEY = 'sp_admin'
 export default function Admin({ pgs, refresh }) {
-  const [pass, setPass] = useState(() => sessionStorage.getItem('sp_admin') || '')
+  const [user, setUser] = useState(undefined)
+  useEffect(() => { currentUser().then(setUser) }, [])
+  const [pass, setPass] = useState(() => { try { return sessionStorage.getItem(KEY) || '' } catch { return '' } })
+  const [phrase, setPhrase] = useState('')
   const [dash, setDash] = useState(null)
   const [tab, setTab] = useState('dash')
   const [edit, setEdit] = useState(null)
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
   const [q, setQ] = useState('')
   const [funnel, setFunnel] = useState(null)
-  useEffect(() => { if (dash) admin.ownerFunnel(pass).then(setFunnel).catch(() => {}) }, [dash]) // eslint-disable-line
+  const [stats, setStats] = useState(null)
+  useEffect(() => { if (dash) { admin.ownerFunnel(pass).then(setFunnel).catch(() => {}); admin.stats(pass).then(setStats).catch(() => {}) } }, [dash]) // eslint-disable-line
 
   const load = async (p = pass) => {
-    try { const d = await admin.dashboard(p); setDash(d); sessionStorage.setItem('sp_admin', p); setErr('') }
-    catch (x) { setErr(x.message); setDash(null) }
+    try { const d = await admin.dashboard(p); setDash(d); setErr('') }
+    catch (x) { setErr(x.message); setDash(null); try { sessionStorage.removeItem(KEY) } catch {} setPass('') }
   }
-  useEffect(() => { if (pass) load() }, []) // eslint-disable-line
+  useEffect(() => { if (pass && user) load() }, [user]) // eslint-disable-line
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2500) }
+  const unlock = async (e) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    try {
+      const r = await admin.login(phrase); setPhrase('')
+      try { sessionStorage.setItem(KEY, r.token) } catch {}
+      setPass(r.token); await load(r.token)
+    } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+  const lock = async () => { try { await admin.logout(pass) } catch {} try { sessionStorage.removeItem(KEY) } catch {} setDash(null); setPass('') }
 
+  if (user === undefined) return <div className="page center"><p className="muted">Loading…</p></div>
+  // lock 1: sign in with the team email
+  if (!user) return (
+    <div className="admin-gate">
+      <div className="lock-badge">🔐 Team only · step 1 of 2</div>
+      <Login onDone={setUser} />
+    </div>
+  )
+  // lock 2: passphrase (5 wrong tries → locked 15 minutes)
   if (!dash) return (
     <div className="page center">
-      <form className="done" onSubmit={e => { e.preventDefault(); load() }}>
+      <form className="done" onSubmit={unlock}>
         <img src="./icon.svg" alt="" style={{ width: 56 }} />
-        <h2>SafePlate team</h2>
-        <p className="muted">Enter the team passphrase</p>
-        <input className="input" type="password" value={pass} onChange={e => setPass(e.target.value)} autoFocus />
+        <div className="lock-badge">🔐 Team only · step 2 of 2</div>
+        <h2>SafePlate admin</h2>
+        <p className="muted">Signed in as <b>{user}</b>. Enter the team passphrase.</p>
+        <input className="input" type="password" autoComplete="current-password" value={phrase} onChange={e => setPhrase(e.target.value)} autoFocus />
         {err && <div className="notice error">{err}</div>}
-        <button className="btn btn-primary btn-block">Open admin</button>
+        <button className="btn btn-primary btn-block" disabled={busy || !phrase}>{busy ? 'Checking…' : 'Open admin'}</button>
+        <button type="button" className="btn btn-ghost btn-block" onClick={async () => { await signOutEmail(); setUser(null) }}>Use a different email</button>
         <button type="button" className="btn btn-ghost btn-block" onClick={() => go('/')}>Back to app</button>
+        <p className="small muted">Only approved team emails can open admin. 5 wrong tries locks it for 15 minutes. Every change is logged.</p>
       </form>
     </div>
   )
@@ -57,19 +87,24 @@ export default function Admin({ pgs, refresh }) {
     <div className="page admin">
       <header className="top simple">
         <button className="icon-btn" onClick={() => go('/')}>‹</button><b>SafePlate Admin</b>
-        <button className="icon-btn" onClick={() => { sessionStorage.removeItem('sp_admin'); setDash(null); setPass('') }}>⎋</button>
+        <button className="icon-btn" title="Lock admin" onClick={lock}>🔒</button>
       </header>
       <div className="tabs">
-        {[['dash', 'Dashboard'], ['pgs', 'PGs'], ['owners', 'Owners'], ['areas', 'Areas'], ['reviews', 'Reviews'], ['visits', 'Visits']].map(([k, l]) =>
+        {[['dash', 'Dashboard'], ['pgs', 'PGs'], ['owners', 'Owners'], ['reviews', 'Reviews' + (dash?.pending_reviews ? ` (${dash.pending_reviews})` : '')], ['visits', 'Visits'], ['people', 'People'], ['areas', 'Areas'], ['log', 'Activity']].map(([k, l]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
       {tab === 'dash' && (
         <div className="pad">
+          {stats && <Waiting s={stats} go={setTab} />}
+          {stats && <Trends s={stats} />}
+          <Exports pass={pass} flash={flash} />
+          <h3>Overview</h3>
           <div className="kpis">
             <Kpi n={dash.sessions} l="Unique visitors" />
             <Kpi n={helpedTotal ? Math.round(100 * dash.helped_yes / helpedTotal) + '%' : '–'} l={`"Helped me decide" (${helpedTotal} answers)`} />
-            <Kpi n={dash.reviews} l={`Reviews (${dash.resident_reviews} via QR)`} />
+            <Kpi n={dash.reviews} l={`Reviews (${dash.resident_reviews} verified)`} />
+            {stats && <Kpi n={stats.users} l={`Signed-up users (+${stats.users_7d} this week)`} />}
             <Kpi n={dash.visit_requests} l="Visit requests" />
             <Kpi n={dash.pgs_verified} l={`Verified PGs (of ${dash.pgs_total})`} />
           </div>
@@ -118,6 +153,8 @@ export default function Admin({ pgs, refresh }) {
       )}
 
       {tab === 'areas' && <Areas pass={pass} flash={flash} />}
+      {tab === 'people' && <People pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />}
+      {tab === 'log' && <Activity pass={pass} />}
       {tab === 'owners' && <Owners pass={pass} flash={flash} pgs={pgs} onEdit={setEdit} />}
 
       {tab === 'reviews' && (
@@ -399,6 +436,141 @@ function ReviewChecks({ pass, flash, onChange }) {
           </div>
         ))}
       </>}
+    </div>
+  )
+}
+
+// ── what needs the team now ──
+function Waiting({ s, go }) {
+  const items = [
+    ['📄', s.reviews_pending, 'rent receipts to check', 'reviews'], ['⚑', s.reports_open, 'reported reviews', 'reviews'],
+    ['🏢', s.owners_open, 'owner requests in progress', 'owners'], ['📅', s.visits_new, 'new visit requests', 'visits'],
+    ['🏠', s.pgs_resident, 'PGs added by residents', 'pgs'], ['🕰️', s.reviews_unverified, 'older reviews without proof', 'reviews'],
+  ].filter(x => x[1] > 0)
+  return (
+    <div className="waiting">
+      <h3>Needs you now</h3>
+      {items.length === 0 ? <p className="muted">All clear ✓</p> : items.map(([e, n, l, t]) => (
+        <button key={l} className="wait-row" onClick={() => go(t)}><span>{e}</span><b>{n}</b> {l}<i>›</i></button>))}
+    </div>
+  )
+}
+
+// ── last 14 days ──
+function Trends({ s }) {
+  const Bars = ({ data, color }) => {
+    const max = Math.max(1, ...data.map(d => d.n))
+    return <div className="mini-bars">{data.map(d => <div key={d.day} title={`${d.day}: ${d.n}`}><i style={{ height: (100 * d.n / max) + '%', background: color }} /><small>{new Date(d.day).getDate()}</small></div>)}</div>
+  }
+  return (
+    <div className="trends">
+      <div className="kpis">
+        <Kpi n={s.reviews_verified} l="Verified reviews" />
+        <Kpi n={s.active_7d} l="Active users (7 days)" />
+      </div>
+      <h3>Visitors per day</h3><Bars data={s.views_by_day} color="#3B5BDB" />
+      <h3>Reviews per day</h3><Bars data={s.reviews_by_day} color="#0F5132" />
+      {s.top_sectors.length > 0 && <>
+        <h3>Most searched sectors (30 days)</h3>
+        {s.top_sectors.map(x => <div key={x.sector} className="issue-row"><span>Sector {x.sector}</span><div className="bar"><div className="bar-fill" style={{ width: (100 * x.views / s.top_sectors[0].views) + '%', background: '#B7791F' }} /></div><b>{x.views}</b></div>)}
+      </>}
+    </div>
+  )
+}
+
+// ── download data as Excel-friendly CSV ──
+function Exports({ pass, flash }) {
+  const [busy, setBusy] = useState('')
+  const dl = async (what) => {
+    setBusy(what)
+    try {
+      const rows = await admin.exportData(pass, what)
+      if (!rows.length) { flash('Nothing to export yet'); return }
+      const cols = Object.keys(rows[0])
+      const cell = (v) => { const t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t }
+      const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n')
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+      a.download = `safeplate-${what}-${new Date().toISOString().slice(0, 10)}.csv`; a.click()
+      flash(`Downloaded ${rows.length} rows`)
+    } catch (x) { flash(x.message) } finally { setBusy('') }
+  }
+  return (
+    <div className="exports">
+      <h3>Download data (Excel / CSV)</h3>
+      <div className="fs-pills">{[['reviews', 'Reviews'], ['owners', 'Owner requests'], ['visits', 'Visit requests'], ['feedback', 'Feedback'], ['users', 'Users'], ['pgs', 'PGs']].map(([k, l]) =>
+        <button key={k} disabled={!!busy} onClick={() => dl(k)}>{busy === k ? '…' : '⬇'} {l}</button>)}</div>
+      <p className="small muted">Contains emails and phone numbers. Keep files private and delete them after use.</p>
+    </div>
+  )
+}
+
+// ── people: find someone, see their data, delete it on request ──
+function People({ pass, flash, onChange }) {
+  const [q, setQ] = useState('')
+  const [list, setList] = useState(null)
+  const [open, setOpen] = useState(null)
+  const [data, setData] = useState(null)
+  const [confirm, setConfirm] = useState('')
+  const search = async (e) => { e?.preventDefault(); try { setList(await admin.users(pass, q)) } catch (x) { flash(x.message) } }
+  useEffect(() => { search() }, []) // eslint-disable-line
+  const show = async (em) => { setOpen(em); setData(null); setConfirm(''); try { setData(await admin.userData(pass, em)) } catch (x) { flash(x.message) } }
+  const del = async () => {
+    try { const r = await admin.deletePerson(pass, open, confirm); flash(`Deleted: ${r.reviews} reviews, ${r.owner_requests} owner requests, account removed`); setOpen(null); await search(); await onChange() }
+    catch (x) { flash(x.message) }
+  }
+  return (
+    <div className="pad">
+      <form className="search" onSubmit={search}><span>🔎</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by email" /><button className="btn btn-small btn-outline">Search</button></form>
+      {list && <p className="small muted">{list.length} {list.length === 1 ? 'person' : 'people'}{list.length === 100 ? ' (first 100)' : ''}</p>}
+      {list?.map(u => (
+        <div key={u.email} className="admin-review">
+          <div className="row-between"><b>{u.email}{u.is_admin && <span className="proof-tag">admin</span>}</b><small>{u.last_seen ? 'seen ' + timeAgo(u.last_seen) : 'never signed in'}</small></div>
+          <div className="small">Joined {timeAgo(u.joined)} · {u.reviews} review{u.reviews === 1 ? '' : 's'} · {u.owner_requests} owner request{u.owner_requests === 1 ? '' : 's'}</div>
+          {open === u.email ? (
+            <div className="person">
+              {!data ? <p className="muted small">Loading…</p> : <>
+                {data.reviews.map(r => <div key={r.id} className="small">⭐ {r.pg} · {r.proof || 'no proof'} · {r.status}{r.hidden ? ' · hidden' : ''}{r.anonymous ? ' · anonymous' : ''}{r.comment ? ` · “${r.comment.slice(0, 60)}”` : ''}</div>)}
+                {data.owner_requests.map(o => <div key={o.id} className="small">🏢 {o.pg_name} · {o.phone} · {o.status}</div>)}
+                {data.pgs_added.length > 0 && <div className="small">🏠 Added PGs: {data.pgs_added.join(', ')}</div>}
+                <div className="small muted">{data.reports} reports made · {data.photos_added} photos added</div>
+                {!u.is_admin && <div className="danger-zone">
+                  <b>Delete this person's data</b>
+                  <p className="small">Removes their reviews, owner requests, reports and their sign-in account. This can't be undone. Type the email to confirm.</p>
+                  <input className="input" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={u.email} />
+                  <button className="btn btn-small btn-danger" disabled={confirm.trim().toLowerCase() !== u.email.toLowerCase()} onClick={del}>Delete everything</button>
+                </div>}
+              </>}
+              <button className="btn btn-small btn-ghost" onClick={() => setOpen(null)}>Close</button>
+            </div>
+          ) : <button className="btn btn-small btn-outline" onClick={() => show(u.email)}>View data</button>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── who did what, when ──
+const ACTION_LABEL = { 'update pgs': 'Edited PG', 'insert pgs': 'Added PG', 'delete pgs': 'Deleted PG', 'update reviews': 'Changed review',
+  'delete reviews': 'Deleted review', 'update owner_leads': 'Updated owner request', 'delete owner_leads': 'Deleted owner request',
+  'update scrape_areas': 'Changed area', 'insert scrape_areas': 'Added area', 'update visit_requests': 'Updated visit request',
+  'admin login': '🔓 Signed in to admin', 'admin login refused: not a team email': '⛔ Refused: not a team email', exported: '⬇ Exported data',
+  'deleted person data': "🗑 Deleted a person's data", 'viewed person data': "👁 Viewed a person's data" }
+function Activity({ pass }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => { admin.activity(pass).then(setRows).catch(() => setRows([])) }, []) // eslint-disable-line
+  if (!rows) return <div className="pad"><p className="muted">Loading…</p></div>
+  return (
+    <div className="pad">
+      <p className="small muted">Every admin sign-in, change, export and deletion. Kept permanently.</p>
+      {rows.length === 0 && <p className="muted">Nothing yet.</p>}
+      {rows.map(r => (
+        <div key={r.id} className="log-row">
+          <div className="row-between"><b>{ACTION_LABEL[r.action] || r.action}</b><small>{timeAgo(r.at)}</small></div>
+          <div className="small muted">{r.email}{r.target ? ` · ${r.detail?._name || r.detail?.name || r.target}` : ''}</div>
+          {r.detail && Object.keys(r.detail).filter(k => !k.startsWith('_')).length > 0 &&
+            <div className="small">{Object.entries(r.detail).filter(([k]) => !k.startsWith('_')).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ').slice(0, 220)}</div>}
+        </div>
+      ))}
     </div>
   )
 }

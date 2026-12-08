@@ -608,3 +608,17 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .tg.tick.on { border-color: #1E293B; color: #1E293B; animation: pop .3s cubic-bezier(.2,.9,.3,1.6); }
 .tg.tick.on i { background: #0F5132; border-color: #0F5132; }
 .tg.tick.on.bad i { background: #D92D20; border-color: #D92D20; }
+
+/* admin: two-lock sign-in, needs-you list, trends, people, activity */
+.admin-gate .lock-badge, .lock-badge { display: inline-block; margin: 0 auto 8px; font-size: 12px; font-weight: 800; color: #854F0B; background: #FAEEDA; padding: 4px 10px; border-radius: 99px; }
+.admin-gate { padding-top: calc(16px + env(safe-area-inset-top)); text-align: center; }
+.waiting { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px 8px; margin-bottom: 12px; }
+.wait-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-size: 14px; }
+.wait-row:last-child { border-bottom: 0; } .wait-row span { font-size: 18px; } .wait-row b { font-size: 16px; } .wait-row i { margin-left: auto; font-style: normal; color: var(--muted); }
+.mini-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; height: 90px; align-items: end; margin-bottom: 6px; }
+.mini-bars div { display: grid; grid-template-rows: 1fr auto; height: 100%; text-align: center; } .mini-bars i { display: block; align-self: end; border-radius: 4px 4px 0 0; min-height: 2px; }
+.mini-bars small { font-size: 10px; color: var(--muted); }
+.exports { margin: 8px 0 4px; } .exports .fs-pills button { font-size: 12px; padding: 7px 12px; }
+.person { margin-top: 8px; display: grid; gap: 6px; }
+.danger-zone { border: 1px solid #F3C4BE; background: #FEF3F2; border-radius: 12px; padding: 10px; display: grid; gap: 6px; }
+.log-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
