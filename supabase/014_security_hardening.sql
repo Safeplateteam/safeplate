@@ -413,4 +413,15 @@ alter default privileges in schema public revoke execute on functions from publi
 alter default privileges in schema public revoke all on tables from anon;
 revoke all on schema private from public, anon, authenticated;
 
+-- ───────────── linter follow-ups ─────────────
+revoke all on function public.admin_logout(text) from public, anon;
+grant execute on function public.admin_logout(text) to authenticated;
+-- analytics and "Did this help?" accept only well-formed rows (plus the rate limits above)
+drop policy if exists "log event" on public.events;
+create policy "log event" on public.events for insert to anon, authenticated
+  with check (event ~ '^[a-z0-9_]{1,40}$' and pg_column_size(meta) <= 2048);
+drop policy if exists "submit feedback" on public.feedback;
+create policy "submit feedback" on public.feedback for insert to anon, authenticated
+  with check (char_length(coalesce(reason, '')) <= 300 and char_length(coalesce(session_id, '')) <= 64);
+
 select 'security hardening ready' as status;
