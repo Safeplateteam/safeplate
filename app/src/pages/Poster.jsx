@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import { admin, PUBLIC_URL } from '../lib/api.js'
-import { go } from '../App.jsx'
+import { PUBLIC_URL } from '../lib/api.js'
+import { admin } from '../lib/adminApi.js'
+import { go } from '../admin/nav.js'
 
 // Printable A4 poster for a verified PG. Residents scan → review tagged "Resident".
 export default function Poster({ pgs, id }) {

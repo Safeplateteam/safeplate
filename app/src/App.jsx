@@ -11,8 +11,6 @@ import Home from './pages/Home.jsx'
 import PGDetail from './pages/PGDetail.jsx'
 import ReviewGame from './components/ReviewGame.jsx'
 import ReviewForm from './pages/ReviewForm.jsx'
-import Admin from './pages/Admin.jsx'
-import Poster from './pages/Poster.jsx'
 import Owner from './pages/Owner.jsx'
 import MyPG from './pages/MyPG.jsx'
 
@@ -159,8 +157,11 @@ export default function App() {
   return <>{banner}{screen()}</>
 
   function screen() {
-    if (route.name === 'admin') return <Admin pgs={pgs} refresh={refresh} />
-    if (route.name === 'poster') return <Poster pgs={pgs} id={route.id} />
+    // the team admin is a separate site; old #/admin and #/poster links move there
+    if (route.name === 'admin' || route.name === 'poster') {
+      window.location.replace('./admin/#/' + (route.name === 'poster' ? 'poster/' + (route.id || '') : ''))
+      return null
+    }
     // demo of the game-style review (nothing saved): #/try-review
     if (route.name === 'try-review') {
       const demoPg = (route.query.pg && pgs?.find(p => p.id === route.query.pg)) || pgs?.find(p => p.sector === '30') || { name: 'Your PG', sector: '30' }

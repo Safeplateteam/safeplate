@@ -27,6 +27,9 @@ jobs:
           # location permission: "Near me" and the in-app PG location picker
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -c ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
+          # security: no phone backups of the app's sign-in data (adb backup / cloud backup)
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false" android:fullBackupContent="false"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
           npx @capacitor/assets generate --android || echo "icon generation skipped"
           npx cap sync android
           # every build gets a higher version number, so phones see it as an update
@@ -36,20 +39,26 @@ jobs:
         env: { KS: '${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}' }
         working-directory: app/android
         run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > app/safeplate-debug.keystore
-            # point the debug build at our key (Gradle would otherwise make a new one each run)
-            printf '\nandroid { signingConfigs { debug { storeFile file("safeplate-debug.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } } }\n' >> app/build.gradle
-            echo "fixed key in use"
-          else echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 secret not set - APK signed with a temporary key"; fi
-      - name: Gradle build (debug APK, installable by sharing the file)
+          test -n "$KS" || { echo "::error::ANDROID_DEBUG_KEYSTORE_B64 secret missing"; exit 1; }
+          echo "$KS" | base64 -d > app/safeplate-debug.keystore
+          # release build (not debuggable, no web inspector) signed with the same SafePlate key,
+          # so it installs over earlier versions
+          printf '\nandroid { signingConfigs { safeplate { storeFile file("safeplate-debug.keystore"); storePassword "android"; keyAlias "androiddebugkey"; keyPassword "android" } }\n  buildTypes { release { signingConfig signingConfigs.safeplate; debuggable false } } }\n' >> app/build.gradle
+      - name: Gradle build (release APK, installable by sharing the file)
         working-directory: app/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -q
-          cp app/build/outputs/apk/debug/app-debug.apk ../../SafePlate.apk
+          ./gradlew assembleRelease --no-daemon -q
+          cp app/build/outputs/apk/release/app-release.apk ../../SafePlate.apk
           # stop if the APK isn't signed with the SafePlate key (it would not install over the old app)
-          if [ -f app/safeplate-debug.keystore ]; then keytool -printcert -jarfile ../../SafePlate.apk | grep -q "O=SafePlate Group 11"; fi
+          keytool -printcert -jarfile ../../SafePlate.apk | grep -q "O=SafePlate Group 11"
+          # security checks on the finished app
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt2
+          $AAPT dump xmltree --file AndroidManifest.xml ../../SafePlate.apk > /tmp/manifest.txt
+          if grep -q 'debuggable.*=true\|(0x0101000f)=true' /tmp/manifest.txt; then echo "::error::APK is debuggable"; exit 1; fi
+          grep -q 'allowBackup.*=false' /tmp/manifest.txt || { echo "::error::backup not disabled"; exit 1; }
+          if grep -q 'usesCleartextTraffic.*=true' /tmp/manifest.txt; then echo "::error::plain http allowed"; exit 1; fi
+          echo "APK security checks passed"
       - uses: actions/upload-artifact@v4
         with: { name: SafePlate-apk, path: SafePlate.apk }
       - name: Publish as "latest" download

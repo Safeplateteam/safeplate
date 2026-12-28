@@ -3,7 +3,24 @@ import { createClient } from '@supabase/supabase-js'
 // Publishable key: safe to ship inside the app (access is controlled by database rules)
 export const SUPABASE_URL = 'https://agcvwaauvtofnvymwhsc.supabase.co'
 export const SUPABASE_KEY = 'sb_publishable_9_qjvc3ekBBo98OI85vfxw_0vyztTZu'
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } })
+// network trouble → one quiet retry for reads, then a clear message instead of "Failed to fetch"
+export const OFFLINE_MSG = "Can't reach SafePlate right now. Check your internet and try again in a minute."
+async function netFetch(input, init) {
+  const method = (init?.method || 'GET').toUpperCase()
+  try { return await fetch(input, init) } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    if (method === 'GET' || method === 'HEAD') {
+      await new Promise(r => setTimeout(r, 1200))
+      try { return await fetch(input, init) } catch (e2) { if (e2?.name === 'AbortError') throw e2 }
+    }
+    throw new Error(OFFLINE_MSG)
+  }
+}
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  global: { fetch: netFetch },
+})
+
 
 // Email OTP for reviews (Supabase Auth + Brevo). false = reviewers type a phone number without OTP.
 export const EMAIL_OTP = true
@@ -16,11 +33,11 @@ export async function verifiedEmail() {
 }
 export async function sendEmailCode(email) {
   const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } })
-  if (error) throw new Error(error.message.includes('rate') ? 'Too many codes requested. Please wait a few minutes and try again.' : error.message)
+  if (error) throw new Error(/rate|too many/i.test(error.message) ? 'Too many codes requested. Please wait a few minutes and try again.' : friendly(error.message))
 }
 export async function checkEmailCode(email, token) {
   const { data, error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: token.trim(), type: 'email' })
-  if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'That code is wrong or expired. Request a new one.' : error.message)
+  if (error) throw new Error(/expired|invalid/i.test(error.message) ? 'That code is wrong or expired. Request a new one.' : friendly(error.message))
   return data.user?.email
 }
 export async function signOutEmail() { await sb.auth.signOut(); try { localStorage.removeItem('sp_login_at') } catch {} }
@@ -105,35 +122,7 @@ export async function uploadPhoto(file, folder = 'reviews') {
   return sb.storage.from('photos').getPublicUrl(path).data.publicUrl
 }
 
-// ── admin (team only, passphrase checked inside the database) ──
-export const admin = {
-  // two locks: signed in with a team email + passphrase → 12-hour session key (used as "pass" below)
-  login: async (pass) => { const r = await rpc('admin_login', { pass }); if (r?.error) throw new Error(r.error); return r },
-  logout: (pass) => rpc('admin_logout', { pass }),
-  stats: (pass) => rpc('admin_stats', { pass }),
-  activity: (pass) => rpc('admin_activity', { pass }),
-  users: (pass, q) => rpc('admin_users', { pass, q }),
-  userData: (pass, who) => rpc('admin_user_data', { pass, who }),
-  deletePerson: (pass, who, confirm) => rpc('admin_delete_person', { pass, who, confirm }),
-  exportData: (pass, what) => rpc('admin_export', { pass, what }),
-  dashboard: (pass) => rpc('admin_dashboard', { pass }),
-  savePg: (pass, pg) => rpc('admin_save_pg', { pass, pg }),
-  hideReview: (pass, review_id, is_hidden) => rpc('admin_set_review_hidden', { pass, review_id, is_hidden }),
-  qrCodes: (pass) => rpc('admin_qr_codes', { pass }),
-  areas: (pass) => rpc('admin_areas', { pass }),
-  ownerLeads: (pass) => rpc('admin_owner_leads', { pass }),
-  setOwnerLead: (pass, lead_id, new_status) => rpc('admin_set_owner_lead', { pass, lead_id, new_status }),
-  linkOwnerLead: (pass, lead_id, pg) => rpc('admin_link_owner_lead', { pass, lead_id, pg }),
-  ownerFunnel: (pass) => rpc('admin_owner_funnel', { pass }),
-  deletePg: (pass, pg) => rpc('admin_delete_pg', { pass, pg }),
-  reviewQueue: (pass) => rpc('admin_review_queue', { pass }),
-  reviewProof: (pass, review) => rpc('admin_review_proof', { pass, review }),
-  decideReview: (pass, review, approve) => rpc('admin_decide_review', { pass, review, approve }),
-  teamVerify: (pass, review) => rpc('admin_team_verify', { pass, review }),
-  setArea: (pass, area_id, new_status, new_priority = null) => rpc('admin_set_area', { pass, area_id, new_status, new_priority }),
-  addArea: (pass, area, prio = 10) => rpc('admin_add_area', { pass, area, prio }),
-}
-async function rpc(fn, args) {
+export async function rpc(fn, args) {
   const { data, error } = await sb.rpc(fn, args)
   if (error) throw new Error(friendly(error.message))
   return data
@@ -152,6 +141,9 @@ export function track(event, pg_id = null, meta = {}) {
 }
 
 function friendly(msg = '') {
+  msg = String(msg || '')
+  if (/failed to fetch|load failed|networkerror|network request failed/i.test(msg)) return OFFLINE_MSG
+  if (/owner_sizes|visit_sizes|events_sizes|review_sizes|feedback_sizes/.test(msg)) return 'Some details are too long. Please shorten them and try again.'
   if (msg.includes('owner_leads_phone_check')) return 'Please enter a valid 10-digit Indian mobile number.'
   if (msg.includes('owner_name_check')) return 'Please enter your name.'
   if (msg.includes('pg_name_check')) return 'Please enter the PG name.'

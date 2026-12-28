@@ -5,12 +5,14 @@
   "backgroundColor": "#F7F8FA",
   "android": {
     "allowMixedContent": false,
-    "adjustMarginsForEdgeToEdge": "force"
+    "adjustMarginsForEdgeToEdge": "force",
+    "webContentsDebuggingEnabled": false
   },
   "server": {
     "androidScheme": "https",
     "url": "https://safeplateteam.github.io/safeplate/",
-    "errorPath": "offline.html"
+    "errorPath": "offline.html",
+    "cleartext": false
   },
   "plugins": {
     "StatusBar": {

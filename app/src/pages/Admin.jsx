@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { admin, uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
+import { uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
+import { admin } from '../lib/adminApi.js'
 import Login from '../components/Login.jsx'
 import { mapsLink } from '../components/LocationPicker.jsx'
 import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS } from '../lib/constants.js'
 import { VerifiedBadge, Toast, timeAgo } from '../components/ui.jsx'
-import { go } from '../App.jsx'
+import { go } from '../admin/nav.js'
 
 // Team-only page: #/admin
 // Two locks: signed in with an approved team email (email code) + the team passphrase.
@@ -90,7 +91,7 @@ export default function Admin({ pgs, refresh }) {
         <button className="icon-btn" title="Lock admin" onClick={lock}>🔒</button>
       </header>
       <div className="tabs">
-        {[['dash', 'Dashboard'], ['pgs', 'PGs'], ['owners', 'Owners'], ['reviews', 'Reviews' + (dash?.pending_reviews ? ` (${dash.pending_reviews})` : '')], ['visits', 'Visits'], ['people', 'People'], ['areas', 'Areas'], ['log', 'Activity']].map(([k, l]) =>
+        {[['dash', 'Dashboard'], ['pgs', 'PGs'], ['owners', 'Owners'], ['reviews', 'Reviews' + (dash?.pending_reviews ? ` (${dash.pending_reviews})` : '')], ['visits', 'Visits'], ['people', 'People'], ['areas', 'Areas'], ['log', 'Activity'], ['data', 'Data map']].map(([k, l]) =>
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
@@ -153,6 +154,7 @@ export default function Admin({ pgs, refresh }) {
       )}
 
       {tab === 'areas' && <Areas pass={pass} flash={flash} />}
+      {tab === 'data' && <DataMap />}
       {tab === 'people' && <People pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />}
       {tab === 'log' && <Activity pass={pass} />}
       {tab === 'owners' && <Owners pass={pass} flash={flash} pgs={pgs} onEdit={setEdit} />}
@@ -571,6 +573,42 @@ function Activity({ pass }) {
             <div className="small">{Object.entries(r.detail).filter(([k]) => !k.startsWith('_')).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ').slice(0, 220)}</div>}
         </div>
       ))}
+    </div>
+  )
+}
+
+// What we store, where, and who can see it. The database rules enforce this (not just the screens).
+const DATA_MAP = [
+  ['PG listing: name, area, map pin, rent, food, amenities, photos', 'pgs', 'Yes', 'Yes, and can edit'],
+  ['SafePlate scores and team visit checklist / notes', 'pgs, pg_scores', 'Yes', 'Yes, and can edit'],
+  ['Web rating and web reviews (marked "not verified")', 'pgs, web_reviews', 'Yes', 'Yes'],
+  ['Resident reviews: stars, tags, comment, photos', 'reviews', 'Yes, published ones only', 'Yes, all (pending, hidden, rejected)'],
+  ['Reviewer name', 'reviews', 'Only if they chose to show it', 'Yes'],
+  ['Reviewer email', 'reviews', 'Never', 'Yes'],
+  ['Rent receipt / agreement photo', 'private.review_proofs', 'Never', 'Until you approve or reject, then deleted'],
+  ['Review reports', 'review_reports', 'Never', 'Yes'],
+  ['Visit requests: name, phone, move-in', 'visit_requests', 'Never (not even the sender can read it back)', 'Yes'],
+  ['Owner requests: name, phone, email, PG details', 'owner_leads', 'Owner sees only their own status', 'Yes'],
+  ['Sign-in accounts: email, joined, last sign-in', 'Supabase Auth', 'Never', 'Yes (People tab)'],
+  ['Who added a PG / who added a photo', 'pgs.added_by, pg_photo_log', 'Never', 'Yes'],
+  ['PG QR code', 'pgs.qr_code', 'Only on the printed poster', 'Yes (QR poster)'],
+  ['Page views, anonymous session id', 'events', 'Never', 'Totals on the dashboard'],
+  ['"Did this help?" answers', 'feedback', 'Never', 'Totals on the dashboard'],
+  ['Area requests', 'scrape_areas', 'Never', 'Yes (Areas tab)'],
+  ['Photo files', 'Storage bucket "photos"', 'Only photos attached to a PG or review', 'Yes'],
+  ['Admin log, admin sessions, passphrase, scraper key', 'private schema', 'Never', 'Log yes; passphrase and keys never shown'],
+]
+function DataMap() {
+  return (
+    <div className="card">
+      <h3>Where our data lives and who sees it</h3>
+      <p className="muted">Everything is stored in our Supabase project "safeplate". Phone numbers and emails are never shown to customers. These rules are enforced by the database itself, so changing a screen can't leak them.</p>
+      <div className="data-map">
+        <div className="dm-row dm-head"><b>Data</b><b>Stored in</b><b>Customers see</b><b>Team sees</b></div>
+        {DATA_MAP.map(([d, w, c, t]) => (
+          <div className="dm-row" key={d}><span>{d}</span><code>{w}</code><span className={c.startsWith('Never') ? 'dm-no' : 'dm-yes'}>{c}</span><span>{t}</span></div>
+        ))}
+      </div>
     </div>
   )
 }
