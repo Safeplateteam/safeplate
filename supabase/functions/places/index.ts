@@ -11,7 +11,7 @@ const URL_ = Deno.env.get('SUPABASE_URL')!
 const ANON = fromJson('SUPABASE_PUBLISHABLE_KEYS') || Deno.env.get('SUPABASE_ANON_KEY') || 'sb_publishable_9_qjvc3ekBBo98OI85vfxw_0vyztTZu'
 const SERVICE = fromJson('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 // secret keys (sb_secret_…) go in the apikey header; old JWT service keys also as Bearer
-const serviceHeaders = () => SERVICE.startsWith('sb_') ? { apikey: SERVICE } : { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` }
+const serviceHeaders = (): Record<string, string> => SERVICE.startsWith('sb_') ? { apikey: SERVICE } : { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` }
 const APIFY = Deno.env.get('APIFY_TOKEN') ?? ''
 const ACTOR = 'compass~crawler-google-places'
 const APIFY_BASE = Deno.env.get('APIFY_BASE') ?? 'https://api.apify.com'   // overridable for tests only
