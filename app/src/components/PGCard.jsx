@@ -1,43 +1,86 @@
-import React from 'react'
-import { Gallery, VerifiedBadge, ScorePill, Bar, Stars } from './ui.jsx'
+import React, { useState } from 'react'
+import { Gallery, Stars } from './ui.jsx'
 import { PILLARS, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
+import { distText, reviews, toggleSaved } from '../lib/rank.js'
+import { IconHeart, IconStar, IconShield } from './icons.jsx'
 
-export default function PGCard({ pg, onOpen, compact }) {
+// Save button on a photo (heart). Kept on this phone.
+export function SaveButton({ id, saved, light }) {
+  const [pop, setPop] = useState(false)
+  return (
+    <button className={'save-btn' + (saved ? ' on' : '') + (pop ? ' pop' : '') + (light ? ' light' : '')} aria-label={saved ? 'Remove from saved' : 'Save'}
+      onClick={(e) => { e.stopPropagation(); const now = toggleSaved(id); if (now) { setPop(true); setTimeout(() => setPop(false), 400) } }}>
+      <IconHeart on={saved} size={20} />
+    </button>
+  )
+}
+
+// what kind of trust this PG has: kept visually separate, never merged
+export function TrustTag({ pg, onPhoto }) {
+  const s = pg.score || {}
+  if (pg.verified) return <span className={'tt tt-verified' + (onPhoto ? ' on-photo' : '')}><IconShield size={13} sw={2.4} /> Verified</span>
+  if (reviews(pg) > 0) return <span className={'tt tt-resident' + (onPhoto ? ' on-photo' : '')}>Rated by {s.review_count} resident{s.review_count > 1 ? 's' : ''}</span>
+  return null
+}
+
+function RatingBit({ pg }) {
+  const s = pg.score || {}
+  if ((pg.verified || reviews(pg) > 0) && s.trust_score != null)
+    return <span className="rb rb-trust" style={{ '--c': scoreColor(s.trust_score) }}>{Number(s.trust_score).toFixed(1)}<small>/5</small></span>
+  if (pg.web_rating != null)
+    return <span className="rb"><IconStar size={13} /> {Number(pg.web_rating).toFixed(1)}{pg.web_review_count ? <small> ({pg.web_review_count})</small> : null}</span>
+  return null
+}
+
+export default function PGCard({ pg, onOpen, variant = 'feed', saved }) {
   const s = pg.score || {}
   const rent = rentText(pg)
-  return (
-    <article className={'card' + (compact ? ' card-compact' : '')} onClick={() => onOpen(pg)}>
-      <div className="card-media">
-        <Gallery photos={pg.photos} alt={pg.name} height={compact ? 120 : 200} max={compact ? 1 : 5} />
-        {pg.verified && <div className="card-badge"><VerifiedBadge small /></div>}
-        {pg.verified && s.trust_score != null && <div className="card-score"><ScorePill value={s.trust_score} /></div>}
+  const where = [pg.sector ? `Sector ${pg.sector}` : (pg.address || '').split(',').slice(-3, -2)[0]?.trim(), pg.dist != null && `${distText(pg.dist)} away`].filter(Boolean).join(' · ')
+  const genderOnPhoto = !pg.verified && !reviews(pg) && GENDER_LABEL[pg.gender]
+  const tags = [!genderOnPhoto && GENDER_LABEL[pg.gender], pg.meals && !/^no meals?$/i.test(pg.meals) && 'Meals', vacancyText(pg)].filter(Boolean)
+  const hasPillars = pg.verified || reviews(pg) > 0
+  const cover = { name: pg.name, sector: pg.sector, small: variant !== 'feed' }
+
+  if (variant === 'row') return (
+    <article className="pgc pgc-row" onClick={() => onOpen(pg)}>
+      <div className="pgc-media"><Gallery photos={pg.photos} alt={pg.name} max={1} cover={cover} /></div>
+      <div className="pgc-body">
+        <div className="pgc-title"><h3>{pg.name}</h3></div>
+        <div className="pgc-where">{where}</div>
+        <div className="pgc-line"><RatingBit pg={pg} />{rent && <b className="rent">{rent}</b>}</div>
+        <TrustTag pg={pg} />
       </div>
-      <div className="card-body">
-        <div className="card-title-row">
-          <h3 className="card-title">{pg.name}</h3>
-          {!pg.verified && s.review_count > 0 && s.trust_score != null && (
-            <span className="web-rating resident-rating">★ {Number(s.trust_score).toFixed(1)}<small> ({s.review_count})</small></span>
-          )}
-          {!pg.verified && !(s.review_count > 0) && pg.web_rating != null && (
-            <span className="web-rating">★ {Number(pg.web_rating).toFixed(1)}{pg.web_review_count ? <small> ({pg.web_review_count})</small> : null}</span>
-          )}
-        </div>
-        <div className="card-meta">
-          {pg.dist != null && <b className="dist">📍 {pg.dist < 1 ? `${Math.round(pg.dist * 1000)} m` : `${pg.dist.toFixed(1)} km`}</b>}
-          {[pg.sector && `Sector ${pg.sector}`, GENDER_LABEL[pg.gender], rent].filter(Boolean).join(' · ') || (pg.dist == null ? pg.address : '')}
-        </div>
-        {vacancyText(pg) && <div className={'vacancy-chip' + (pg.beds_free === 0 ? ' full' : '')}>🛏️ {vacancyText(pg)}</div>}
-        {(pg.verified || s.review_count > 0) && (
-          <div className="pillar-dots">
+    </article>
+  )
+
+  return (
+    <article className={'pgc pgc-' + variant} onClick={() => onOpen(pg)}>
+      <div className="pgc-media">
+        <Gallery photos={pg.photos} alt={pg.name} max={variant === 'mini' ? 1 : 5} cover={cover} />
+        <div className="pgc-over-l"><TrustTag pg={pg} onPhoto />{genderOnPhoto && <span className="tt on-photo plain">{genderOnPhoto}</span>}</div>
+        <SaveButton id={pg.id} saved={saved} />
+      </div>
+      <div className="pgc-body">
+        <div className="pgc-title"><h3>{pg.name}</h3><RatingBit pg={pg} /></div>
+        <div className="pgc-where">{where || 'Gurgaon'}</div>
+        {variant === 'feed' && (rent || tags.length > 0) && (
+          <div className="pgc-tags">
+            {rent && <b className="rent">{rent}</b>}
+            {tags.map(t => <span key={t}>{t}</span>)}
+          </div>
+        )}
+        {variant === 'mini' && rent && <div className="pgc-where"><b className="rent">{rent}</b></div>}
+        {variant === 'feed' && hasPillars && (
+          <div className="pgc-pillars">
             {PILLARS.map(p => {
               const v = s[p.key] ?? pg['audit_' + p.key]
-              return <span key={p.key} title={p.label} style={{ '--c': scoreColor(v) }}>{p.icon}<i>{v != null ? Number(v).toFixed(1) : '–'}</i></span>
+              return <span key={p.key} style={{ '--c': scoreColor(v) }}><i>{p.icon}</i>{p.label}<b>{v != null ? Number(v).toFixed(1) : '–'}</b></span>
             })}
           </div>
         )}
-        {pg.verified
-          ? <div className="card-foot ok">✅ Verified · {s.review_count ? `${s.review_count} resident review${s.review_count > 1 ? 's' : ''}` : 'audited by team'}</div>
-          : <div className="card-foot muted">{s.review_count > 0 ? `💬 ${s.review_count} resident review${s.review_count > 1 ? 's' : ''}` : pg.source === 'resident' ? '🏠 Added by a resident' : '🌐 Web rating'} · <span className="link">not verified yet</span></div>}
+        {variant === 'feed' && !hasPillars && pg.web_rating != null && (
+          <div className="pgc-note">Public web rating · not checked by SafePlate yet</div>
+        )}
       </div>
     </article>
   )

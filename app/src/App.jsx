@@ -14,6 +14,8 @@ import ReviewForm from './pages/ReviewForm.jsx'
 import Owner from './pages/Owner.jsx'
 import MyPG from './pages/MyPG.jsx'
 import Verification from './pages/Verification.jsx'
+import Saved from './pages/Saved.jsx'
+import Profile from './pages/Profile.jsx'
 
 // tiny hash router: #/  #/pg/:id  #/review/:id?code=  #/admin  #/poster/:id
 function parse() {
@@ -128,7 +130,7 @@ export default function App() {
     if (!Capacitor.isNativePlatform()) return
     StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
     StatusBar.setStyle({ style: Style.Light }).catch(() => {})
-    StatusBar.setBackgroundColor({ color: '#F7F8FA' }).catch(() => {})
+    StatusBar.setBackgroundColor({ color: '#FBFAF7' }).catch(() => {})
   }, [])
 
   // Android hardware back button
@@ -179,6 +181,8 @@ export default function App() {
     if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} onRefresh={refresh} />
     if (route.name === 'my-pg') return <MyPG />
     if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />
-    return <Home pgs={pgs} err={err} user={user} onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
+    if (route.name === 'saved') return <Saved pgs={pgs} />
+    if (route.name === 'me') return <Profile user={user} onWelcome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
+    return <Home pgs={pgs} err={err} user={user} />
   }
 }

@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { loadPgDetail, requestVisit, sendFeedback, track, uploadPhoto, addPgPhotos, reportReview, owner } from '../lib/api.js'
 import { PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
-import { Gallery, VerifiedBadge, UnverifiedBadge, ScorePill, Bar, Stars, Sheet, Toast, timeAgo } from '../components/ui.jsx'
+import { Gallery, ScorePill, Stars, Sheet, Toast, timeAgo } from '../components/ui.jsx'
 import MapView from '../components/MapView.jsx'
+import { SaveButton } from '../components/PGCard.jsx'
+import { IconBack, IconShare, IconPin, IconShield, IconRupee, IconPeople, IconPlate, IconBed, IconDirections, IconStar, IconInfo } from '../components/icons.jsx'
+import { PUBLIC_URL } from '../lib/api.js'
+import { savedLocation } from '../lib/location.js'
+import { km, distText, useSaved } from '../lib/rank.js'
 import { go, goBack } from '../App.jsx'
 
 export default function PGDetail({ pg, loading, onChange }) {
@@ -16,6 +21,7 @@ export default function PGDetail({ pg, loading, onChange }) {
   const [reporting, setReporting] = useState(null)
   const [uploading, setUploading] = useState(0)
   const [isOwner, setIsOwner] = useState(false)   // the verified owner of this PG can reply to reviews
+  const saved = useSaved()
   useEffect(() => { if (pg) loadPgDetail(pg.id).then(setD) }, [pg])
   useEffect(() => {
     if (pg?.verified) owner.myLeads().then(ls => setIsOwner(ls.some(l => l.pg_id === pg.id && l.status === 'verified'))).catch(() => {})
@@ -37,6 +43,14 @@ export default function PGDetail({ pg, loading, onChange }) {
   if (!pg) return <div className="page"><div className="empty">PG not found. <a onClick={() => go('/')}>Back to list</a></div></div>
 
   const s = pg.score || {}
+  const here = savedLocation()
+  const dist = here && pg.lat ? km([here.lat, here.lng], [pg.lat, pg.lng]) : null
+  const share = async () => {
+    const url = PUBLIC_URL + '#/pg/' + pg.id
+    track('share_pg', pg.id)
+    try { if (navigator.share) { await navigator.share({ title: pg.name, text: `${pg.name} on SafePlate`, url }); return } } catch { return }
+    try { await navigator.clipboard.writeText(url); flash('Link copied') } catch { flash(url) }
+  }
   const flash = (m) => { setToast(m); setTimeout(() => setToast(''), 2600) }
   const photos = [...(pg.photos || []), ...added.filter(u => !(pg.photos || []).includes(u))]
   const addPhotos = async (files) => {
@@ -53,10 +67,15 @@ export default function PGDetail({ pg, loading, onChange }) {
   }
 
   return (
-    <div className="page detail">
+    <div className="page detail detail2">
       <div className="detail-media">
-        <Gallery photos={photos} alt={pg.name} height={280} />
-        <button className="back-btn" onClick={() => goBack('/')}>‹</button>
+        <Gallery photos={photos} alt={pg.name} counter eager cover={{ name: pg.name, sector: pg.sector }} />
+        <div className="dm-bar">
+          <button className="round-btn" onClick={() => goBack('/')} aria-label="Back"><IconBack size={20} sw={2.4} /></button>
+          <span />
+          <button className="round-btn" onClick={share} aria-label="Share"><IconShare size={19} /></button>
+          <SaveButton id={pg.id} saved={saved.includes(pg.id)} light />
+        </div>
         {!pg.verified && (
           <label className={'add-photos-btn' + (uploading ? ' busy' : '')}>
             {uploading ? 'Uploading…' : photos.length ? '＋ Add photos' : '＋ Add the first photo'}
@@ -66,17 +85,24 @@ export default function PGDetail({ pg, loading, onChange }) {
       </div>
 
       <div className="detail-body">
-        {pg.verified ? <div className="badge-row"><VerifiedBadge /><button className="link-btn small" onClick={() => go('/verification')}>What does this mean?</button></div> : <UnverifiedBadge />}
+        <div className="d-badges">
+          {pg.verified
+            ? <button className="tt tt-verified" onClick={() => go('/verification')}><IconShield size={13} sw={2.4} /> Verified by SafePlate <IconInfo size={13} /></button>
+            : <span className="tt tt-muted">Not verified by SafePlate yet</span>}
+          {GENDER_LABEL[pg.gender] && <span className="tt tt-plain">{GENDER_LABEL[pg.gender]} PG</span>}
+        </div>
         {isOwner && <div className="notice owner-note">🏠 This is your PG. You can reply to reviews below. <a className="link" onClick={() => go('/my-pg')}>Update rent & free beds</a></div>}
         <h1>{pg.name}</h1>
-        <div className="muted">{pg.address || (pg.sector && `Sector ${pg.sector}, Gurgaon`)}</div>
-        <div className="facts">
-          {rentText(pg) && <span>💰 {rentText(pg)}</span>}
-          {pg.gender && <span>👤 {GENDER_LABEL[pg.gender]}</span>}
-          {pg.meals && <span>🍽️ {pg.meals}</span>}
-          {vacancyText(pg) && <span className="vacancy" title={'Updated by the owner ' + timeAgo(pg.owner_updated_at)}>🛏️ {vacancyText(pg)}</span>}
+        <div className="d-where"><IconPin size={16} /><span>{pg.address || (pg.sector && `Sector ${pg.sector}, Gurgaon`)}{dist != null ? <b> · {distText(dist)} away</b> : null}</span></div>
+
+        <div className="d-facts">
+          <Fact icon={<IconRupee size={18} />} label="Rent" value={rentText(pg)} />
+          <Fact icon={<IconPeople size={18} />} label="For" value={GENDER_LABEL[pg.gender]} />
+          <Fact icon={<IconPlate size={18} />} label="Meals" value={pg.meals} />
+          <Fact icon={<IconBed size={18} />} label="Beds" value={vacancyText(pg)} good={vacancyText(pg) && pg.beds_free > 0} />
         </div>
         {vacancyText(pg) && <small className="muted owner-updated">Rent and free beds updated by the verified owner {timeAgo(pg.owner_updated_at)}</small>}
+        {!pg.verified && !rentText(pg) && <small className="muted owner-updated">Details not listed yet are confirmed by our team when you request a visit.</small>}
 
         {(pg.verified || s.review_count > 0) && (
           <section className="block trust">
@@ -104,8 +130,8 @@ export default function PGDetail({ pg, loading, onChange }) {
         {!pg.verified && (
           <section className="block unverified-box">
             {pg.source === 'resident' ? <div className="web-big"><span>🏠</span><small>Added by a resident of this PG</small></div> : <div className="web-big">
-              <span>★ {pg.web_rating != null ? Number(pg.web_rating).toFixed(1) : '–'}</span>
-              <small>{pg.web_review_count ? `${pg.web_review_count} public reviews from the web` : 'Public rating from the web'}</small>
+              <span className="wb-num"><IconStar size={22} /> {pg.web_rating != null ? Number(pg.web_rating).toFixed(1) : '–'}</span>
+              <div><b>Public web rating</b><small>{pg.web_review_count ? `From ${pg.web_review_count} reviews on the web` : 'From the web'}</small></div>
             </div>}
             <p>This PG is <b>not yet onboarded or verified by SafePlate</b>. We haven't checked its kitchen, water, hygiene or security.{pg.source === 'resident' ? '' : ' Ratings below are public reviews from the web.'}</p>
             {s.review_count > 0 && <p className="muted">{s.review_count} SafePlate user review{s.review_count > 1 ? 's' : ''} below.</p>}
@@ -169,24 +195,34 @@ export default function PGDetail({ pg, loading, onChange }) {
 
         {pg.lat && (
           <section className="block">
-            <h3>Location</h3>
-            <MapView pgs={[pg]} single height="200px" />
+            <div className="row-between"><h3>Location</h3>
+              <a className="btn btn-small btn-soft" href={`https://www.google.com/maps/dir/?api=1&destination=${pg.lat},${pg.lng}`} target="_blank" rel="noopener noreferrer" onClick={() => track('directions', pg.id)}><IconDirections size={16} /> Directions</a></div>
+            <div className="d-map"><MapView pgs={[pg]} single height="200px" /></div>
           </section>
         )}
       </div>
 
-      <div className="sticky-bar">
+      <div className="sticky-bar d-cta">
         <div>
           <b>{rentText(pg) || 'Rent on request'}</b>
-          <small>{pg.verified ? 'Verified by SafePlate' : 'Not yet verified'}</small>
+          <small>{pg.verified ? 'Verified by SafePlate' : 'Free visit, arranged by our team'}</small>
         </div>
-        <button className="btn btn-primary" onClick={() => { setVisit(true); track('visit_open', pg.id) }}>Request a visit</button>
+        <button className="btn btn-cta" onClick={() => { setVisit(true); track('visit_open', pg.id) }}>Request a visit</button>
       </div>
 
       <HowSheet open={how} onClose={() => setHow(false)} />
       <ReportSheet review={reporting} onClose={() => setReporting(null)} onDone={() => { setReporting(null); flash('Thanks. Our team will check this review.') }} />
       <VisitSheet pg={pg} open={visit} onClose={() => setVisit(false)} onDone={() => { setVisit(false); flash('Request sent! Our team will call you within 24h.') }} />
       <Toast msg={toast} />
+    </div>
+  )
+}
+
+function Fact({ icon, label, value, good }) {
+  return (
+    <div className={'fact' + (value ? '' : ' missing') + (good ? ' good' : '')}>
+      <span className="fact-ic">{icon}</span>
+      <div><small>{label}</small><b>{value || 'Ask on visit'}</b></div>
     </div>
   )
 }

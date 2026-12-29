@@ -2,14 +2,14 @@ import React, { useEffect, useState } from 'react'
 import { Sheet } from './ui.jsx'
 
 // Filters behind one icon. Big tappable tiles, few words.
-export const DEFAULT_FILTERS = { sort: 'near', who: [], trust: [], min: 0, km: 0, amen: [], budget: false, meals: false }
+export const DEFAULT_FILTERS = { sort: 'rec', who: [], trust: [], min: 0, km: 0, amen: [], budget: false, meals: false }
 export const countFilters = (f) => f.who.length + f.trust.length + f.amen.length + (f.min ? 1 : 0) + (f.km ? 1 : 0) + (f.budget ? 1 : 0) + (f.meals ? 1 : 0)
 
 const WHO = [['boys', '👦', 'Boys'], ['girls', '👧', 'Girls'], ['coed', '👫', 'Co-ed']]
 const TRUST = [['verified', '✅', 'Verified by team'], ['rated', '⭐', 'Rated by residents']]
 const MIN = [[0, 'Any'], [3, '3+'], [4, '4+'], [4.5, '4.5+']]
-const KM = [[0, 'Any'], [1, '1 km'], [3, '3 km'], [5, '5 km']]
-const SORT = [['near', '📍', 'Nearest'], ['best', '🏆', 'Best rated'], ['reviews', '💬', 'Most reviews']]
+const KM = [[0, 'Any'], [1, '1 km'], [3, '3 km'], [5, '5 km'], [8, '8 km']]
+const SORT = [['rec', '✨', 'Best match'], ['near', '📍', 'Nearest'], ['best', '🏆', 'Best rated'], ['reviews', '💬', 'Most reviews']]
 const AMEN = [['wifi', '📶', 'Wi-Fi'], ['ac', '❄️', 'AC'], ['washing_machine', '🧺', 'Laundry'], ['power_backup', '🔋', 'Power backup'],
   ['cctv', '📹', 'CCTV'], ['guard', '💂', 'Guard'], ['ro_water', '💧', 'RO water'], ['housekeeping', '🧹', 'Cleaning']]
 
@@ -22,7 +22,7 @@ export default function FilterSheet({ open, value, onClose, onApply, count, hasL
     <Sheet open={open} onClose={onClose} title="Filters">
       <div className="fs">
         <h4>Sort by</h4>
-        <div className="fs-row">{SORT.map(([k, e, l]) => (
+        <div className="fs-grid">{SORT.map(([k, e, l]) => (
           <button key={k} className={'fs-tile' + (f.sort === k ? ' on' : '')} disabled={k === 'near' && !hasLocation} onClick={() => setF({ ...f, sort: k })}><span>{e}</span>{l}</button>))}
         </div>
         <h4>PG for</h4>

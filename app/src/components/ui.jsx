@@ -41,21 +41,47 @@ export function Stars({ value }) {
   return <span className="stars">{'★★★★★'.slice(0, v)}<span className="stars-off">{'★★★★★'.slice(v)}</span></span>
 }
 
-export function Gallery({ photos, alt, height = 220, rounded, max = 6 }) {
+export function Gallery({ photos, alt, height, rounded, max = 6, counter, cover, eager }) {
   const [i, setI] = useState(0)
   const [bad, setBad] = useState([])   // links that failed to load (old Google photo links expire)
+  const [loaded, setLoaded] = useState({})
   const lasting = (u) => /supabase\.co\/storage|streetviewpixels/.test(u) ? 0 : 1
   const ok = (photos || []).filter(u => u && !bad.includes(u)).sort((a, b) => lasting(a) - lasting(b))
-  const list = ok.length ? ok.slice(0, max) : [null]
+  const list = ok.slice(0, max)
   return (
-    <div className={'gallery' + (rounded ? ' rounded' : '')} style={{ height }}>
-      <div className="gallery-track" onScroll={e => { const n = Math.round(e.target.scrollLeft / e.target.clientWidth); if (n !== i) setI(n) }}>
-        {list.map((src, k) => src
-          ? <img key={k} src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                 onError={() => setBad(b => (b.includes(src) ? b : [...b, src]))} />
-          : <div key={k} className="gallery-empty">🏠<span>No photos yet</span></div>)}
-      </div>
-      {list.length > 1 && <div className="dots">{list.slice(0, 8).map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>}
+    <div className={'gallery' + (rounded ? ' rounded' : '')} style={height ? { height } : undefined}>
+      {list.length ? (
+        <div className="gallery-track" onScroll={e => { const n = Math.round(e.target.scrollLeft / e.target.clientWidth); if (n !== i) setI(n) }}>
+          {list.map((src, k) => (
+            <img key={src} src={src} alt={alt} loading={eager && k === 0 ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer"
+              className={loaded[src] ? 'in' : ''} onLoad={() => setLoaded(l => ({ ...l, [src]: 1 }))}
+              onError={() => setBad(b => (b.includes(src) ? b : [...b, src]))} />
+          ))}
+        </div>
+      ) : <Cover {...(cover || { name: alt })} />}
+      {list.length > 1 && (counter
+        ? <div className="photo-counter">{i + 1} / {list.length}</div>
+        : <div className="dots">{list.slice(0, 6).map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>)}
+    </div>
+  )
+}
+
+// Shown when a PG has no working photo: a calm illustrated cover, never a broken image
+const COVERS = [['#1F5C46', '#E3F2EA'], ['#7A4B2A', '#F8EADF'], ['#30507A', '#E4ECF7'], ['#6B4E8C', '#EFE8F6'], ['#7C5A10', '#F7EFD9'], ['#2E6763', '#E0F1EF']]
+export function Cover({ name = '', sector, small }) {
+  const h = [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
+  const [ink, bg] = COVERS[h % COVERS.length]
+  return (
+    <div className={'cover' + (small ? ' small' : '')} style={{ '--ink': ink, '--bg': bg }}>
+      <svg viewBox="0 0 120 80" aria-hidden="true">
+        <rect x="0" y="62" width="120" height="18" fill="var(--ink)" opacity=".08" />
+        <path d="M22 62V34l16-12 16 12v28Z" fill="var(--ink)" opacity=".16" />
+        <path d="M50 62V26l22-16 22 16v36Z" fill="var(--ink)" opacity=".28" />
+        {[0, 1, 2].map(r => [0, 1].map(c => <rect key={r + '' + c} x={62 + c * 12} y={30 + r * 10} width="6" height="6" rx="1" fill="#fff" opacity=".85" />))}
+        <rect x="68" y="52" width="8" height="10" rx="1" fill="#fff" opacity=".9" />
+        <circle cx="100" cy="18" r="6" fill="var(--ink)" opacity=".18" />
+      </svg>
+      {!small && <span>{sector ? `Sector ${sector}` : 'Gurgaon'} · photos coming soon</span>}
     </div>
   )
 }
