@@ -77,7 +77,7 @@ export default function App() {
     if (st.d != null) return true              // page reloaded inside the app
     // (no history entries are added at page load: Chrome would then skip the whole site on back)
     // shared links (review QR, owner sign-up, My PG, a PG page) open that page, not the welcome screen
-    if (['review', 'owner', 'my-pg', 'pg', 'verification'].includes(parse().name)) { window.history.replaceState({ d: 0 }, '', window.location.hash); return true }
+    if (['review', 'owner', 'my-pg', 'pg', 'verification', 'directions', 'saved', 'me'].includes(parse().name)) { window.history.replaceState({ d: 0 }, '', window.location.hash); return true }
     const spot = recentSpot()
     if (spot && (!window.location.hash || window.location.hash === '#/')) {
       window.history.replaceState({ d: 0 }, '', spot && spot !== '#' ? spot : '#/')
