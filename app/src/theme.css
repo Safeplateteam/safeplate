@@ -333,3 +333,8 @@ html, body { overflow-x: clip; max-width: 100%; }
 .pick.row-between > .btn, .pick.row-between > .badge { flex: none; }
 .pick small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 img { max-width: 100%; }
+.pf-foot { display: grid; gap: 4px; padding: 0 30px; }
+.pf-love { font-size: 15px; font-weight: 800; color: var(--ink-2); }
+.pf-love .heart { display: inline-block; animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(.95); } 45% { transform: scale(1.15); } }
+.pf-fine { margin-top: 6px; font-size: 11.5px; }

@@ -49,7 +49,11 @@ export default function Profile({ user, onSignOut, onWelcome }) {
       <div className="pf-group">
         <Item icon={<IconLogout size={20} />} title="Sign out" tone="danger" onClick={onSignOut} />
       </div>
-      <p className="pf-foot">SafePlate · Gurgaon · Made by Group 11<br />Your phone number is never shown publicly.</p>
+      <div className="pf-foot">
+        <div className="pf-love">Made with <span className="heart">❤️</span> in Gurgaon</div>
+        <div>for everyone who's ever moved to a new city and just wanted a good room and a good meal.</div>
+        <div className="pf-fine">Your phone number is never shown publicly.</div>
+      </div>
       <AreaSheet open={ask} onClose={() => setAsk(false)} onDone={(m) => { setAsk(false); flash(m) }} />
       <Toast msg={toast} />
       <BottomNav at="me" />
