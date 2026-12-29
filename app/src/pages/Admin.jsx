@@ -616,7 +616,7 @@ function DataMap() {
     <div className="card">
       <h3>Where our data lives and who sees it</h3>
       <div className="where-box">
-        <div><b>Live data</b><span>Supabase project "safeplate": the database, plus the "photos" storage bucket for pictures.</span></div>
+        <div><b>Live data</b><span>Supabase project "safeplate" (servers in Tokyo, Japan): the database, plus the "photos" storage bucket for pictures.</span></div>
         <div><b>Weekly copy</b><span>Every Monday 08:47 IST, emailed to safeplateindia.team@gmail.com as two separate files: <i>safeplate-customers-DATE.zip</i> and <i>safeplate-owners-DATE.zip</i>. Search Gmail for "SafePlate backup".</span></div>
         <div><b>Any time</b><span>Export tab on the dashboard downloads a CSV of each kind of data.</span></div>
       </div>
