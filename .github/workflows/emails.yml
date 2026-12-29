@@ -18,3 +18,4 @@ jobs:
           SCRAPER_KEY: ${{ secrets.SCRAPER_KEY }}
           BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
           BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
+          CHECK_LOGIN: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}

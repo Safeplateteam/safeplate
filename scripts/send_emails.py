@@ -31,6 +31,12 @@ def main():
         return 0
     batch = rpc('mailer_take', {'k': KEY, 'n': 30}) or []
     if not batch:
+        if os.environ.get('CHECK_LOGIN') == '1':   # manual runs also prove the Brevo login works
+            with smtplib.SMTP(HOST, PORT, timeout=30) as s:
+                if os.environ.get('SMTP_STARTTLS', '1') != '0':
+                    s.starttls(context=ssl.create_default_context())
+                s.login(LOGIN, PASSWORD)
+            print('Brevo login OK. No emails waiting.'); return 0
         print('No emails waiting.'); return 0
     sent, failed = [], {}
     with smtplib.SMTP(HOST, PORT, timeout=30) as s:
