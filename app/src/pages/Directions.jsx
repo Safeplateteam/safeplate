@@ -56,6 +56,7 @@ export default function Directions({ pg }) {
   const [from, setFrom] = useState(null)      // where the current route starts
   const [src, setSrc] = useState('')          // 'gps' | 'saved'
   const [route, setRoute] = useState(null)
+  const [times, setTimes] = useState({})      // minutes for each way of travel, once known
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(true)
   const [open, setOpen] = useState(false)     // steps list expanded
@@ -98,7 +99,7 @@ export default function Directions({ pg }) {
     lastRoute.current = Date.now()
     setBusy(true)
     fetchRoute(mode, me, to)
-      .then(r => { setRoute({ ...r, mode }); setFrom(me); setErr(''); track('directions_route', pg.id, { mode, km: Math.round(r.distance / 100) / 10 }) })
+      .then(r => { setRoute({ ...r, mode }); setTimes(t => ({ ...t, [mode]: r.duration })); setFrom(me); setErr(''); track('directions_route', pg.id, { mode, km: Math.round(r.distance / 100) / 10 }) })
       .catch(() => setErr('Could not load the route right now. Check your internet and try again.'))
       .finally(() => setBusy(false))
   }, [me, mode]) // eslint-disable-line
@@ -151,7 +152,7 @@ export default function Directions({ pg }) {
       <div className="dir-modes">
         {[['walk', '🚶 Walk'], ['drive', '🛵 Bike / Car']].map(([k, l]) => (
           <button key={k} className={mode === k ? 'on' : ''} onClick={() => { setMode(k); setFollow(true); track('directions_mode', pg.id, { k }) }}>{l}
-            {route && route.mode === k && <small>{mins(route.duration)}</small>}</button>
+            {times[k] != null && <small>{mins(times[k])}</small>}</button>
         ))}
       </div>
       <div ref={box} className="dir-map" />
