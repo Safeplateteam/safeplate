@@ -94,6 +94,7 @@ export default function PGDetail({ pg, loading, onChange }) {
         {isOwner && <div className="notice owner-note">🏠 This is your PG. You can reply to reviews below. <a className="link" onClick={() => go('/my-pg')}>Update rent & free beds</a></div>}
         <h1>{pg.name}</h1>
         <div className="d-where"><IconPin size={16} /><span>{pg.address || (pg.sector && `Sector ${pg.sector}, Gurgaon`)}{dist != null ? <b> · {distText(dist)} away</b> : null}</span></div>
+        {pg.lat && <button className="d-dir" onClick={() => { track('directions', pg.id, { from: 'top' }); go('/directions/' + pg.id) }}><IconDirections size={16} /> Get directions</button>}
 
         <div className="d-facts">
           <Fact icon={<IconRupee size={18} />} label="Rent" value={rentText(pg)} />
@@ -196,7 +197,7 @@ export default function PGDetail({ pg, loading, onChange }) {
         {pg.lat && (
           <section className="block">
             <div className="row-between"><h3>Location</h3>
-              <a className="btn btn-small btn-soft" href={`https://www.google.com/maps/dir/?api=1&destination=${pg.lat},${pg.lng}`} target="_blank" rel="noopener noreferrer" onClick={() => track('directions', pg.id)}><IconDirections size={16} /> Directions</a></div>
+              <button className="btn btn-small btn-soft" onClick={() => { track('directions', pg.id); go('/directions/' + pg.id) }}><IconDirections size={16} /> Directions</button></div>
             <div className="d-map"><MapView pgs={[pg]} single height="200px" /></div>
           </section>
         )}

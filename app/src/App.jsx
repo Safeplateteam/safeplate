@@ -16,6 +16,7 @@ import MyPG from './pages/MyPG.jsx'
 import Verification from './pages/Verification.jsx'
 import Saved from './pages/Saved.jsx'
 import Profile from './pages/Profile.jsx'
+import Directions from './pages/Directions.jsx'
 
 // tiny hash router: #/  #/pg/:id  #/review/:id?code=  #/admin  #/poster/:id
 function parse() {
@@ -177,6 +178,7 @@ export default function App() {
     if (!user) return <Login onDone={setUser} />
 
     const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
+    if (route.name === 'directions') return pg ? <Directions pg={pg} /> : <div className="page center"><div className="skeleton" style={{ width: 200, height: 20 }} /></div>
     if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} onChange={refresh} />
     if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} onRefresh={refresh} />
     if (route.name === 'my-pg') return <MyPG />
