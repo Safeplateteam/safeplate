@@ -3,7 +3,7 @@ import { uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
 import { admin } from '../lib/adminApi.js'
 import Login from '../components/Login.jsx'
 import { mapsLink } from '../components/LocationPicker.jsx'
-import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS } from '../lib/constants.js'
+import { PILLARS, AMENITIES, CHECKLIST, ISSUE_LABEL, POSITIVE, OWNER_STEPS, MEAL_OPTIONS } from '../lib/constants.js'
 import { VerifiedBadge, Toast, timeAgo } from '../components/ui.jsx'
 import { go } from '../admin/nav.js'
 
@@ -344,7 +344,8 @@ function PgEditor({ pass, pg, onClose }) {
           <label>Rent from (₹)<input className="input" inputMode="numeric" value={p.rent_min ?? ''} onChange={e => set('rent_min', e.target.value)} /></label>
           <label>Rent up to (₹)<input className="input" inputMode="numeric" value={p.rent_max ?? ''} onChange={e => set('rent_max', e.target.value)} /></label>
         </div>
-        <label>Meals<input className="input" placeholder="e.g. Breakfast + Dinner" value={p.meals || ''} onChange={e => set('meals', e.target.value)} /></label>
+        <label>Meals<input className="input" list="meal-options" placeholder="e.g. Breakfast + Dinner" value={p.meals || ''} onChange={e => set('meals', e.target.value)} />
+          <datalist id="meal-options">{MEAL_OPTIONS.map(m => <option key={m} value={m} />)}</datalist></label>
         <div className="two">
           <label>Latitude<input className="input" value={p.lat ?? ''} onChange={e => set('lat', e.target.value)} /></label>
           <label>Longitude<input className="input" value={p.lng ?? ''} onChange={e => set('lng', e.target.value)} /></label>

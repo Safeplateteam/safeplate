@@ -51,6 +51,9 @@ export const CHECKLIST = [
   ['owner_proof', 'Owner / lease proof checked (bill, agreement or ID)'],
 ]
 
+// meal plans an owner can choose (Admin can still type anything else)
+export const MEAL_OPTIONS = ['Breakfast + Dinner', 'Breakfast + Dinner + paid lunch', 'All 3 meals', 'Dinner only', 'No meals']
+
 export const GENDER_LABEL = { boys: 'Boys', girls: 'Girls', coed: 'Co-ed' }
 
 export const scoreColor = (s) => (s == null ? '#98A2B3' : s >= 4 ? '#0E7C66' : s >= 3 ? '#B7791F' : '#B42318')

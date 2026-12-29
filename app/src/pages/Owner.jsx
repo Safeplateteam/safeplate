@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { owner, uploadPhoto, track } from '../lib/api.js'
-import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MIN } from '../lib/constants.js'
+import { AMENITIES, CHECKLIST, GENDER_LABEL, OWNER_STEPS, VISIT_TIMES, DEMAND_MIN, MEAL_OPTIONS } from '../lib/constants.js'
 import { VerifiedBadge, Toast } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
 import LocationPicker, { sectorOf } from '../components/LocationPicker.jsx'
@@ -236,7 +236,7 @@ export default function Owner({ pgs, query }) {
         </div>
         <label>Meals
           <select className="input" value={f.d.meals} onChange={e => setD('meals', e.target.value)}>
-            <option value="">Select</option><option>Breakfast + Dinner</option><option>All 3 meals</option><option>Dinner only</option><option>No meals</option>
+            <option value="">Select</option>{MEAL_OPTIONS.map(m => <option key={m}>{m}</option>)}
           </select>
         </label>
         <div className="field"><span className="field-label">Amenities</span>

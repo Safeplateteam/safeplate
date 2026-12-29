@@ -69,7 +69,7 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
       (!filt.km || (p.dist != null && p.dist <= filt.km)) &&
       (!filt.amen.length || filt.amen.every(k => has(p, k))) &&
       (!filt.budget || (p.rent_min && p.rent_min <= 12000)) &&
-      (!filt.meals || has(p, 'meals') || p.meals))
+      (!filt.meals || has(p, 'meals') || (p.meals && !/^no meals?$/i.test(p.meals.trim()))))
   }, [pgs, q, filt, me]) // eslint-disable-line
 
   // web listings: confidence-weighted rating so 5★ from 2 reviews doesn't beat 4.6★ from 400
