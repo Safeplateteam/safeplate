@@ -655,3 +655,7 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .where-box > div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 10px; border-radius: 10px; background: #F3FAF7; font-size: 13px; }
 .dm-group { margin: 16px 0 4px; font-size: 14px; }
 @media (max-width: 560px) { .where-box > div { grid-template-columns: 1fr; } }
+
+.account-line { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: #EEF4FF; font-size: 13px; color: #344054; }
+.account-line b { display: block; overflow-wrap: anywhere; margin: 2px 0; }
+.account-line .link-btn { flex: none; }

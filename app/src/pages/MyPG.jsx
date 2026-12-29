@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { owner, track, uploadPhoto } from '../lib/api.js'
+import { owner, track, uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
 import { vacancyText } from '../lib/constants.js'
 import { Tracker } from './Owner.jsx'
 import { timeAgo } from '../components/ui.jsx'
@@ -13,6 +13,9 @@ export default function MyPG() {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [editing, setEditing] = useState(null) // id of the request whose listing is open for editing
+  const [me, setMe] = useState('')             // the signed-in email: only its own requests are listed
+  useEffect(() => { currentUser().then(e => setMe(e || '')).catch(() => {}) }, [])
+  const switchAccount = async () => { await signOutEmail(); try { localStorage.removeItem('sp_owner_flow') } catch {} window.location.replace('./#/my-pg'); window.location.reload() }
   const load = () => owner.myLeads().then(setLeads).catch(e => setErr(e.message))
   useEffect(() => { load() }, [])
   const cancel = async (l) => {
@@ -26,6 +29,12 @@ export default function MyPG() {
     <div className="page owner">
       <header className="top simple"><button className="icon-btn" onClick={() => goBack('/')}>‹</button><b>My PG</b><span /></header>
       <div className="pad">
+        {me && (
+          <div className="account-line">
+            <span>Signed in as <b>{me}</b>Only requests sent from this email are shown here, and only this email can cancel them.</span>
+            <button className="link-btn small" onClick={switchAccount}>Switch account</button>
+          </div>
+        )}
         {err && <div className="notice error">{err}</div>}
         {note && <div className="notice">{note}</div>}
         {!leads && !err && <div className="skeleton" style={{ height: 180 }} />}
@@ -37,6 +46,7 @@ export default function MyPG() {
           <div key={l.id} className="mypg-card">
             <div className="row-between"><h3>{l.pg_name}</h3><small className="muted">{timeAgo(l.created_at)}</small></div>
             {l.visit_time && <p className="muted small">Preferred visit time: {l.visit_time}</p>}
+            {me && <p className="muted small">Sent from {me}</p>}
             <Tracker status={l.status} />
             <div className="admin-actions">
               {!l.has_details && l.status !== 'verified' && <button className="btn btn-small btn-outline" onClick={() => go('/owner?lead=' + l.id)}>Add rent & photos</button>}
