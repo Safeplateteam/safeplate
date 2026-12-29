@@ -7,6 +7,7 @@ import LocationPicker, { sectorOf } from '../components/LocationPicker.jsx'
 
 // PG owner flow: intro → find your PG (claim) → contact → optional details → done
 const SAVE = 'sp_owner_flow'
+export const MIN_PHOTOS = 5   // owners must show at least 5 real photos; there is no upper limit
 const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner_name: '', phone: '', visit_time: '', pg_name: '', area: '', loc: null },
   d: { rent_min: '', rent_max: '', gender: '', meals: '', amenities: [], photos: [] } }
 
@@ -104,6 +105,7 @@ export default function Owner({ pgs, query }) {
     const bad = [lo, hi].some(v => v != null && (v < 1000 || v > 100000))
     if (bad) { setErr('Rent should be between ₹1,000 and ₹1,00,000 per month. Please check the numbers.'); setBusy(false); return }
     if (lo != null && hi != null && lo > hi) { setErr('"Rent from" is more than "Rent up to". Please swap them.'); setBusy(false); return }
+    if (f.d.photos.length < MIN_PHOTOS) { setErr(`Please add at least ${MIN_PHOTOS} photos (room, kitchen, food, washroom, building). Or tap "Skip for now" and add them later from My PG.`); setBusy(false); return }
     try {
       await owner.submit({ id: f.lead, ...f.d })
       track('owner_details', f.pg_id, { photos: f.d.photos.length })
@@ -111,9 +113,12 @@ export default function Owner({ pgs, query }) {
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
+  const [uploading, setUploading] = useState(0)   // photos still uploading
   const addPhotos = async (files) => {
-    for (const file of [...files].slice(0, 5 - f.d.photos.length)) {
+    const list = [...files]; setUploading(list.length)
+    for (const file of list) {
       try { const u = await uploadPhoto(file, 'owners'); setF(x => ({ ...x, d: { ...x.d, photos: [...x.d.photos, u] } })) } catch (x) { setErr(x.message) }
+      setUploading(n => n - 1)
     }
   }
 
@@ -246,14 +251,17 @@ export default function Owner({ pgs, query }) {
           ))}</div>
         </div>
         <div className="photo-pick">
-          <b>Photos (up to 5)</b><small>Room, kitchen, food, building. Real photos only.</small>
+          <b>Photos (at least {MIN_PHOTOS})</b><small>Room, kitchen, food, washroom, building. Add as many as you like. Real photos only.</small>
           <div className="thumbs">
             {f.d.photos.map(u => <div key={u} className="thumb-x"><img src={u} alt="" /><button type="button" onClick={() => setD('photos', f.d.photos.filter(x => x !== u))}>✕</button></div>)}
-            {f.d.photos.length < 5 && <label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => addPhotos(e.target.files)} /></label>}
+            <label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos(e.target.files); e.target.value = '' }} /></label>
           </div>
+          <small className={'photo-count' + (f.d.photos.length >= MIN_PHOTOS ? ' ok' : '')}>
+            {uploading > 0 ? `Uploading ${uploading} photo${uploading > 1 ? 's' : ''}…` : f.d.photos.length >= MIN_PHOTOS ? `✓ ${f.d.photos.length} photos added` : `${f.d.photos.length} of ${MIN_PHOTOS} photos added`}
+          </small>
         </div>
         {err && <div className="notice error">{err}</div>}
-        <button className="btn btn-primary btn-block btn-lg" disabled={busy} onClick={submitDetails}>{busy ? 'Saving…' : 'Save details'}</button>
+        <button className="btn btn-primary btn-block btn-lg" disabled={busy || uploading > 0} onClick={submitDetails}>{busy ? 'Saving…' : 'Save details'}</button>
         <button className="btn btn-ghost btn-block" onClick={() => replaceStep('done')}>Skip for now</button>
       </div>
       <Toast msg={toast} />

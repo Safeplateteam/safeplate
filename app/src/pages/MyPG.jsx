@@ -85,7 +85,7 @@ function ListingEditor({ lead, onClose, onSaved }) {
   const set = (k, x) => setV(o => ({ ...o, [k]: x }))
   const total = (L.photos || []).length - removed.length + added.length
   const addPhotos = async (files) => {
-    for (const f of [...files].slice(0, Math.max(0, 10 - total))) {
+    for (const f of [...files]) {
       try { const u = await uploadPhoto(f, 'owners'); setAdded(a => [...a, u]) } catch (x) { setErr(x.message) }
     }
   }
@@ -112,14 +112,14 @@ function ListingEditor({ lead, onClose, onSaved }) {
         <label>Free from<input className="input" type="date" min={today} value={v.free_from} onChange={e => set('free_from', e.target.value)} /></label>
       </div>
       <small className="muted">Students see free beds for 30 days after you update. Update again to keep it showing.</small>
-      <div className="field"><span className="field-label">Photos ({total}/10)</span>
+      <div className="field"><span className="field-label">Photos ({total})</span>
         <div className="photo-row">
           {(L.photos || []).filter(u => !removed.includes(u)).map(u => (
             <div key={u} className="thumb-x"><img src={u} alt="" />
               {mine.includes(u) && <button type="button" aria-label="Remove photo" onClick={() => setRemoved(r => [...r, u])}>✕</button>}</div>
           ))}
           {added.map(u => <div key={u} className="thumb-x"><img src={u} alt="" /><button type="button" aria-label="Remove photo" onClick={() => setAdded(a => a.filter(x => x !== u))}>✕</button></div>)}
-          {total < 10 && <label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos(e.target.files); e.target.value = '' }} /></label>}
+          {<label className="add-photo">＋<input type="file" accept="image/*" multiple hidden onChange={e => { addPhotos(e.target.files); e.target.value = '' }} /></label>}
         </div>
         <small className="muted">You can remove photos you added. Photos from our team's visit stay.</small>
       </div>

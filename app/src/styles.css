@@ -659,3 +659,6 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .account-line { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: #EEF4FF; font-size: 13px; color: #344054; }
 .account-line b { display: block; overflow-wrap: anywhere; margin: 2px 0; }
 .account-line .link-btn { flex: none; }
+
+.photo-count { display: block; margin-top: 6px; font-size: 13px; color: #B54708; font-weight: 600; }
+.photo-count.ok { color: #0F5132; }

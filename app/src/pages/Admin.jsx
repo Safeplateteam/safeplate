@@ -213,7 +213,7 @@ function Owners({ pass, flash, pgs, onEdit }) {
     onEdit({ ...base, verified: true, lat: base.lat ?? c?.lat, lng: base.lng ?? c?.lng,
       rent_min: base.rent_min ?? l.rent_min, rent_max: base.rent_max ?? l.rent_max, gender: base.gender || l.gender, meals: base.meals || l.meals,
       amenities: [...new Set([...(base.amenities || []), ...(l.amenities || [])])],
-      photos: [...(l.photos || []), ...(base.photos || [])].slice(0, 10),
+      photos: [...new Set([...(l.photos || []), ...(base.photos || [])])],
       audit_checklist: base.audit_checklist || {}, __lead: l })
   }
   if (!leads) return <div className="pad muted">Loading…</div>
