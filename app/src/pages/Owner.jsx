@@ -99,6 +99,11 @@ export default function Owner({ pgs, query }) {
 
   const submitDetails = async () => {
     setBusy(true); setErr('')
+    // rent is per bed per month: catch typos (an extra zero, min above max) before sending
+    const lo = f.d.rent_min ? Number(f.d.rent_min) : null, hi = f.d.rent_max ? Number(f.d.rent_max) : null
+    const bad = [lo, hi].some(v => v != null && (v < 1000 || v > 100000))
+    if (bad) { setErr('Rent should be between ₹1,000 and ₹1,00,000 per month. Please check the numbers.'); setBusy(false); return }
+    if (lo != null && hi != null && lo > hi) { setErr('"Rent from" is more than "Rent up to". Please swap them.'); setBusy(false); return }
     try {
       await owner.submit({ id: f.lead, ...f.d })
       track('owner_details', f.pg_id, { photos: f.d.photos.length })

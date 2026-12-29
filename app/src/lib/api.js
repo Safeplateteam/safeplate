@@ -143,7 +143,9 @@ export function track(event, pg_id = null, meta = {}) {
 function friendly(msg = '') {
   msg = String(msg || '')
   if (/failed to fetch|load failed|networkerror|network request failed/i.test(msg)) return OFFLINE_MSG
-  if (/owner_sizes|visit_sizes|events_sizes|review_sizes|feedback_sizes/.test(msg)) return 'Some details are too long. Please shorten them and try again.'
+  if (/out of range for type integer|invalid input syntax for type integer/i.test(msg)) return 'Please check the numbers you entered.'
+  if (/owner_sizes/.test(msg)) return 'Please check the rent and details you entered.'
+  if (/visit_sizes|events_sizes|review_sizes|feedback_sizes/.test(msg)) return 'Some details are too long. Please shorten them and try again.'
   if (msg.includes('owner_leads_phone_check')) return 'Please enter a valid 10-digit Indian mobile number.'
   if (msg.includes('owner_name_check')) return 'Please enter your name.'
   if (msg.includes('pg_name_check')) return 'Please enter the PG name.'
