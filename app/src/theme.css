@@ -270,7 +270,7 @@ body { color: var(--ink); font-size: 15px; -webkit-font-smoothing: antialiased; 
   .home2 .feed > .feed-head, .home2 .feed > .btn, .home2 .feed > .area-ask, .home2 .feed > .empty-state { grid-column: 1 / -1; }
   .tabpage .feed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
   .pgc-mini { width: 260px; }
-  .page:not(.home2):not(.tabpage), .landing, .login, .game, .loc-gate { max-width: 560px; margin-left: auto; margin-right: auto; }
+  .page:not(.home2):not(.tabpage):not(.detail2), .landing, .login, .game, .loc-gate { max-width: 560px; margin-left: auto; margin-right: auto; }
   .tabpage .tp-head, .tabpage .pf-card, .tabpage .pf-group, .tabpage .empty-state { max-width: 640px; margin-left: auto; margin-right: auto; }
   .tabpage .pf-card, .tabpage .pf-group { margin-left: auto; margin-right: auto; }
   .h-hero h1 { font-size: 34px; }
