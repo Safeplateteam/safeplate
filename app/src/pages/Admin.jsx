@@ -19,6 +19,7 @@ export default function Admin({ pgs, refresh }) {
   const [dash, setDash] = useState(null)
   const [tab, setTab] = useState('dash')
   const [edit, setEdit] = useState(null)
+  const [finding, setFinding] = useState(false)   // "Find on Google Maps" panel
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
@@ -135,7 +136,9 @@ export default function Admin({ pgs, refresh }) {
 
       {tab === 'pgs' && (
         <div className="pad">
-          <button className="btn btn-primary btn-block" onClick={() => setEdit({ verified: false, amenities: [], photos: [], audit_checklist: {}, __forClaim: true })}>＋ Add a PG for an owner to claim</button>
+          {finding ? <GoogleFind pass={pass} pgs={pgs} flash={flash} onClose={() => setFinding(false)} onAdded={async () => { await refresh() }}
+                                 onManual={() => { setFinding(false); setEdit({ verified: false, amenities: [], photos: [], audit_checklist: {}, __forClaim: true }) }} />
+            : <button className="btn btn-primary btn-block" onClick={() => setFinding(true)}>＋ Add a PG for an owner to claim</button>}
           <button className="btn btn-outline btn-block" style={{ marginTop: 8 }} onClick={() => setEdit({ verified: true, amenities: [], photos: [], audit_checklist: {} })}>＋ Onboard & verify a new PG</button>
           <input className="input" placeholder="Search PGs…" value={q} onChange={e => setQ(e.target.value)} style={{ margin: '12px 0' }} />
           {(pgs || []).filter(p => !t || p.name.toLowerCase().includes(t)).sort((a, b) => (b.source === 'resident' && !b.verified) - (a.source === 'resident' && !a.verified)).map(p => (
@@ -717,6 +720,61 @@ function PeopleActivity({ pass, who }) {
           <div className="small"><code>{r.stored_in}</code></div>
         </div>
       ))}
+    </div>
+  )
+}
+
+// One tap: find a PG on Google Maps and add it (details, rating, recent reviews, lasting photo copies)
+function GoogleFind({ pass, pgs, flash, onClose, onAdded, onManual }) {
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState(null)
+  const [err, setErr] = useState('')
+  const [adding, setAdding] = useState('')
+  const [done, setDone] = useState({})   // place_id -> message
+  const km = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * 6371 }
+  const onSafePlate = (x) => (pgs || []).find(p => p.lat && p.name.trim().toLowerCase() === x.name.trim().toLowerCase() && km(p, x) < 0.15)
+  const search = async (e) => {
+    e?.preventDefault(); setErr(''); setRes(null); setBusy(true)
+    try { setRes(await admin.findOnGoogle(pass, q)) } catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
+  const add = async (x) => {
+    setAdding(x.place_id); setErr('')
+    try {
+      let photos = x.photos
+      try { const kept = await admin.keepPhotos(pass, x.place_id, x.photos); if (kept.length) photos = kept } catch {}
+      const r = await admin.importPlace(pass, { ...x, photos })
+      const msg = r.existed ? `Already on SafePlate as "${r.name}". The owner can find it.` : 'Added ✓ Ask the owner: SafePlate → I own a PG → Find your PG → "This is my PG"'
+      setDone(d => ({ ...d, [x.place_id]: msg })); flash(msg); await onAdded()
+    } catch (e2) { setErr(e2.message) } finally { setAdding('') }
+  }
+  return (
+    <div className="gfind">
+      <div className="row-between"><b>Find the PG on Google Maps</b><button className="link-btn small" onClick={onClose}>Close</button></div>
+      <form onSubmit={search} className="gfind-form">
+        <input className="input" placeholder="PG name and area, or paste a Google Maps link" value={q} onChange={e => setQ(e.target.value)} />
+        <button className="btn btn-primary" disabled={busy || q.trim().length < 3}>{busy ? 'Searching…' : 'Search'}</button>
+      </form>
+      {busy && <p className="small muted">Searching Google Maps. This takes about 30–60 seconds.</p>}
+      {err && <div className="notice error">{err}</div>}
+      {res && res.length === 0 && <p className="muted">Nothing found. Try the exact name from Google Maps, or paste its link.</p>}
+      {res && res.map(x => {
+        const have = onSafePlate(x)
+        return (
+          <div key={x.place_id} className="gfind-item">
+            {x.photos?.[0] ? <img src={x.photos[0]} alt="" referrerPolicy="no-referrer" /> : <div className="gfind-noimg">🏠</div>}
+            <div>
+              <b>{x.name}</b>
+              <small>{x.address}</small>
+              <small>{[x.rating && `★ ${x.rating} (${x.review_count || 0})`, x.sector && 'Sector ' + x.sector, x.gender, x.photos?.length && `${x.photos.length} photos`, x.closed && '⚠ marked closed'].filter(Boolean).join(' · ')}</small>
+              {done[x.place_id] ? <small className="ok">{done[x.place_id]}</small>
+                : have ? <small className="ok">✓ Already on SafePlate as "{have.name}"</small>
+                : <button className="btn btn-small btn-primary" disabled={!!adding} onClick={() => add(x)}>{adding === x.place_id ? 'Adding…' : 'Add this PG'}</button>}
+            </div>
+          </div>
+        )
+      })}
+      <button className="link-btn small" onClick={onManual}>Not on Google Maps? Add it by hand</button>
     </div>
   )
 }

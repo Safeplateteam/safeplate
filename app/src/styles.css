@@ -662,3 +662,12 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 
 .photo-count { display: block; margin-top: 6px; font-size: 13px; color: #B54708; font-weight: 600; }
 .photo-count.ok { color: #0F5132; }
+
+.gfind { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: #F3FAF7; border: 1px solid #D1EADF; }
+.gfind-form { display: flex; gap: 8px; }
+.gfind-form .input { flex: 1; }
+.gfind-item { display: grid; grid-template-columns: 72px 1fr; gap: 10px; padding: 10px; border-radius: 12px; background: #fff; }
+.gfind-item img, .gfind-noimg { width: 72px; height: 72px; border-radius: 10px; object-fit: cover; display: grid; place-items: center; background: #F2F4F7; font-size: 26px; }
+.gfind-item b { display: block; }
+.gfind-item small { display: block; color: #667085; margin: 2px 0; }
+.gfind-item small.ok { color: #0F5132; font-weight: 600; }

@@ -7,7 +7,10 @@ Order of work each run (stops when this run's share of the free Apify credit is 
   4. Oldest full scrape                                -> full
 The free $5/month is spread evenly over the weeks left in Apify's billing cycle.
 
-Env: APIFY_TOKEN, SCRAPER_KEY (GitHub Secrets). Optional: MAX_AREAS, DRY_RUN=1.
+Photos are copied into SafePlate storage (via the "places" Edge Function) so they never expire.
+If no area needs scraping, the run refreshes photos of PGs that still have Google's expiring links (most-viewed first).
+
+Env: APIFY_TOKEN, SCRAPER_KEY (GitHub Secrets). Optional: MAX_AREAS, DRY_RUN=1, PHOTOS_ONLY=1, RUN_BUDGET_USD.
 """
 import json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
@@ -20,6 +23,8 @@ TOKEN = os.environ.get("APIFY_TOKEN", "").strip()
 KEY = os.environ.get("SCRAPER_KEY", "").strip()
 MAX_AREAS = int(os.environ.get("MAX_AREAS", "40"))
 DRY = os.environ.get("DRY_RUN") == "1"
+PHOTOS_ONLY = os.environ.get("PHOTOS_ONLY") == "1"
+EST_PHOTO = 0.007   # Apify cost to re-open one place for fresh photos (estimate)
 FREE_CREDIT = float(os.environ.get("MONTHLY_BUDGET_USD", "5"))
 RUN_BUDGET = float(os.environ.get("RUN_BUDGET_USD") or 0)  # optional: spend up to this much in this run (manual runs)  # Apify free plan credit; never plan beyond it
 
@@ -152,6 +157,49 @@ def clean(items, mode):
     return list(out.values())
 
 
+def keep_photos(place_id, photos):
+    """Copy up to 3 photos into SafePlate storage; returns lasting links ([] if it couldn't)."""
+    if not photos:
+        return []
+    try:
+        r = http("POST", f"{SUPABASE}/functions/v1/places",
+                 {"action": "cache", "scraper_key": KEY, "place_id": place_id, "photos": photos[:3]},
+                 {"apikey": ANON_KEY}, timeout=60)
+        return (r or {}).get("photos") or []
+    except Exception as e:  # never stop the scrape over photos
+        print(f"    photo copy failed for {place_id}: {e}")
+        return []
+
+
+def refresh_photos(budget):
+    """Re-open PGs whose photos are Google's expiring links and save lasting copies."""
+    n = int(budget / EST_PHOTO)
+    queue = rpc("scraper_photo_queue", {"k": KEY, "n": max(1, min(n, 400))}) or []
+    if not queue:
+        print("All PG photos are already lasting copies."); return
+    cap = round(max(MIN_RUN, budget), 2)
+    print(f"Photo refresh: {len(queue)} PGs (most-viewed first) · hard cap ${cap:.2f}")
+    if DRY:
+        return
+    inp = {"placeIds": [x["place_id"] for x in queue], "language": "en", "maxImages": 3, "maxReviews": 0,
+           "scrapePlaceDetailPage": True, "scrapeReviewsPersonalData": False, "includeWebResults": False,
+           "scrapeContacts": False, "scrapeImageAuthors": False, "maximumLeadsEnrichmentRecords": 0}
+    run = apify("POST", f"/acts/{ACTOR}/runs", inp, maxTotalChargeUsd=f"{cap:.2f}", waitForFinish=60)["data"]
+    while run["status"] in ("READY", "RUNNING"):
+        run = apify("GET", f"/actor-runs/{run['id']}", waitForFinish=60)["data"]
+    items = apify("GET", f"/datasets/{run['defaultDatasetId']}/items", clean="true", format="json") or []
+    print(f"Apify run {run['status']}: {len(items)} places re-opened")
+    if not items:
+        print("  No results: check the actor still accepts 'placeIds'."); return
+    out = []
+    for x in items:
+        photos = keep_photos(x.get("placeId"), (x.get("imageUrls") or [])[:3] or ([x["imageUrl"]] if x.get("imageUrl") else []))
+        if photos:
+            out.append({"place_id": x["placeId"], "photos": photos, "rating": x.get("totalScore"), "review_count": x.get("reviewsCount")})
+    n = rpc("scraper_set_photos", {"k": KEY, "items": out}) if out else 0
+    print(f"  {n} PGs now have lasting photos")
+
+
 def run_batch(areas, mode, cap):
     run = apify("POST", f"/acts/{ACTOR}/runs", actor_input(areas, mode), maxTotalChargeUsd=f"{cap:.2f}", waitForFinish=60)["data"]
     while run["status"] in ("READY", "RUNNING"):
@@ -179,6 +227,9 @@ def main():
     if remaining < 0.10:
         print("Free credit used up for this month. Stopping until the next cycle."); return
 
+    if PHOTOS_ONLY:
+        refresh_photos(max(MIN_RUN, budget)); return
+
     queue = plan(rpc("scraper_areas", {"k": KEY}))
     print(f"{len(queue)} areas in rotation")
     if budget < MIN_RUN and remaining >= MIN_RUN:
@@ -194,7 +245,8 @@ def main():
             break
         batch.append(area); est += EST[m]
     if not batch:
-        print("Nothing to scrape."); return
+        print("Nothing to scrape. Using this run for photo refresh instead.")
+        refresh_photos(budget); return
     cap = round(max(MIN_RUN, min(budget, remaining)), 2)
     print(f"This week: {len(batch)} areas [{mode}] · estimated ${est:.2f} · hard cap ${cap:.2f}")
     print("  " + ", ".join(a["name"] for a in batch))
@@ -212,7 +264,12 @@ def main():
     total = 0
     for a in batch:
         try:
-            n = rpc("scraper_import", {"k": KEY, "area_id": a["id"], "mode": mode, "items": clean(per_area[a["id"]], mode)})
+            items_a = clean(per_area[a["id"]], mode)
+            for it in items_a:   # lasting copies of photos; keep Google links only if copying failed
+                kept = keep_photos(it["place_id"], it.get("photos") or [])
+                if kept:
+                    it["photos"] = kept
+            n = rpc("scraper_import", {"k": KEY, "area_id": a["id"], "mode": mode, "items": items_a})
             total += n
             print(f"  {a['name']}: {n} PGs saved")
         except urllib.error.HTTPError as e:

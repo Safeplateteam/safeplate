@@ -1,5 +1,16 @@
 // Team-only database calls. Imported only by the admin site, never by the customer app.
-import { rpc } from './api.js'
+import { rpc, sb } from './api.js'
+
+// the "places" Edge Function: Google Maps search and lasting photo copies (team only)
+async function places(body) {
+  const { data, error } = await sb.functions.invoke('places', { body })
+  if (error) {
+    let msg = error.message
+    try { msg = (await error.context.json()).error || msg } catch {}
+    throw new Error(/Failed to send|fetch/i.test(msg) ? 'Google Maps search is not set up yet, or the internet is down.' : msg)
+  }
+  return data
+}
 
 // ── admin (team only, passphrase checked inside the database) ──
 export const admin = {
@@ -25,6 +36,9 @@ export const admin = {
   setReplyHidden: (pass, review, hide) => rpc('admin_set_reply_hidden', { pass, review, hide }),
   outbox: (pass) => rpc('admin_outbox', { pass }),
   peopleActivity: (pass, who) => rpc('admin_people_activity', { pass, who }),
+  findOnGoogle: (pass, query) => places({ action: 'lookup', pass, query }).then(d => d.results || []),
+  keepPhotos: (pass, place_id, photos) => places({ action: 'cache', pass, place_id, photos }).then(d => d.photos || []),
+  importPlace: (pass, item) => rpc('admin_import_place', { pass, item }),
   deletePg: (pass, pg) => rpc('admin_delete_pg', { pass, pg }),
   reviewQueue: (pass) => rpc('admin_review_queue', { pass }),
   reviewProof: (pass, review) => rpc('admin_review_proof', { pass, review }),
