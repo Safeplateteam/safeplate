@@ -43,13 +43,16 @@ export function Stars({ value }) {
 
 export function Gallery({ photos, alt, height = 220, rounded, max = 6 }) {
   const [i, setI] = useState(0)
-  const list = photos && photos.length ? photos.slice(0, max) : [null]
+  const [bad, setBad] = useState([])   // links that failed to load (old Google photo links expire)
+  const lasting = (u) => /supabase\.co\/storage|streetviewpixels/.test(u) ? 0 : 1
+  const ok = (photos || []).filter(u => u && !bad.includes(u)).sort((a, b) => lasting(a) - lasting(b))
+  const list = ok.length ? ok.slice(0, max) : [null]
   return (
     <div className={'gallery' + (rounded ? ' rounded' : '')} style={{ height }}>
       <div className="gallery-track" onScroll={e => { const n = Math.round(e.target.scrollLeft / e.target.clientWidth); if (n !== i) setI(n) }}>
         {list.map((src, k) => src
           ? <img key={k} src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
-                 onError={e => { e.currentTarget.replaceWith(Object.assign(document.createElement('div'), { className: 'gallery-empty', textContent: '🏠' })) }} />
+                 onError={() => setBad(b => (b.includes(src) ? b : [...b, src]))} />
           : <div key={k} className="gallery-empty">🏠<span>No photos yet</span></div>)}
       </div>
       {list.length > 1 && <div className="dots">{list.slice(0, 8).map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>}

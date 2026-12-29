@@ -18,6 +18,16 @@ export function km(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+// how much real detail a listing has (used to rank PGs at the same distance)
+const goodPhoto = (u) => /supabase\.co\/storage|streetviewpixels/.test(u || '')
+export function richness(p) {
+  const photos = p.photos || []
+  return (p.verified ? 6 : 0) + Math.min(3, p.score?.review_count || 0)
+    + (photos.some(goodPhoto) ? 2.5 : photos.length ? 0.5 : 0) + Math.min(1.5, photos.length * 0.3)
+    + (p.rent_min ? 1 : 0) + (p.gender ? 0.5 : 0) + (p.meals ? 0.5 : 0) + Math.min(2, (p.amenities || []).length * 0.25)
+    + Math.min(2, Math.log10(1 + (p.web_review_count || 0))) + (p.web_rating ? 0.5 : 0)
+}
+
 export default function Home({ pgs, err, user, onSignOut, onHome }) {
   const [q, setQ] = useState('')
   const [view, setView] = useState('list')
@@ -75,7 +85,9 @@ export default function Home({ pgs, err, user, onSignOut, onHome }) {
   // web listings: confidence-weighted rating so 5★ from 2 reviews doesn't beat 4.6★ from 400
   const conf = (p) => ((p.web_rating || 0) * (p.web_review_count || 0) + 3.5 * 8) / ((p.web_review_count || 0) + 8)
   const near = filt.sort === 'near' && me
-  const byDist = (a, b) => (a.dist ?? 99) - (b.dist ?? 99)
+  // "Near me": closer distance bands first; inside a band, the PG with the most real detail comes first
+  const band = (d) => d == null ? 9 : d <= 0.5 ? 0 : d <= 1 ? 1 : d <= 2 ? 2 : d <= 4 ? 3 : d <= 8 ? 4 : 5
+  const byDist = (a, b) => (band(a.dist) - band(b.dist)) || (richness(b) - richness(a)) || ((a.dist ?? 99) - (b.dist ?? 99))
   const byReviews = (a, b) => ((b.score?.review_count || 0) - (a.score?.review_count || 0)) || ((b.web_review_count || 0) - (a.web_review_count || 0))
   const sorter = near ? byDist : filt.sort === 'reviews' ? byReviews : (a, b) => conf(b) - conf(a)
   const verified = list.filter(p => p.verified).sort(near ? byDist : filt.sort === 'reviews' ? byReviews : (a, b) => (b.score?.trust_score ?? 0) - (a.score?.trust_score ?? 0))
