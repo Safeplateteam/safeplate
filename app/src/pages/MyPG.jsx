@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { owner, track, uploadPhoto, currentUser, signOutEmail } from '../lib/api.js'
-import { vacancyText } from '../lib/constants.js'
+import { vacancyText, showEmail } from '../lib/constants.js'
 import { Tracker } from './Owner.jsx'
 import { timeAgo } from '../components/ui.jsx'
 import { go, goBack } from '../App.jsx'
@@ -31,7 +31,7 @@ export default function MyPG() {
       <div className="pad">
         {me && (
           <div className="account-line">
-            <span>Signed in as <b>{me}</b>Only requests sent from this email are shown here, and only this email can cancel them.</span>
+            <span>Signed in as <b>{showEmail(me, me)}</b>Only requests sent from this email are shown here, and only this email can cancel them.</span>
             <button className="link-btn small" onClick={switchAccount}>Switch account</button>
           </div>
         )}
@@ -46,7 +46,7 @@ export default function MyPG() {
           <div key={l.id} className="mypg-card">
             <div className="row-between"><h3>{l.pg_name}</h3><small className="muted">{timeAgo(l.created_at)}</small></div>
             {l.visit_time && <p className="muted small">Preferred visit time: {l.visit_time}</p>}
-            {me && <p className="muted small">Sent from {me}</p>}
+            {me && <p className="muted small">Sent from {showEmail(me, me)}</p>}
             <Tracker status={l.status} />
             <div className="admin-actions">
               {!l.has_details && l.status !== 'verified' && <button className="btn btn-small btn-outline" onClick={() => go('/owner?lead=' + l.id)}>Add rent & photos</button>}

@@ -6,6 +6,7 @@ import { IconBuilding, IconPen, IconPin, IconShield, IconHeart, IconLogout, Icon
 import { owner as ownerApi, track } from '../lib/api.js'
 import { isNative, isInstalled, canPrompt, onInstallChange, promptInstall } from '../lib/install.js'
 import { useSaved } from '../lib/rank.js'
+import { showEmail } from '../lib/constants.js'
 import { go } from '../App.jsx'
 
 export default function Profile({ user, onSignOut, onWelcome }) {
@@ -27,7 +28,7 @@ export default function Profile({ user, onSignOut, onWelcome }) {
       <header className="tp-head"><h1>Profile</h1></header>
       <div className="pf-card">
         <div className="pf-avatar">{(user || '?')[0].toUpperCase()}</div>
-        <div><small>Signed in as</small><b>{user}</b></div>
+        <div><small>Signed in as</small><b>{showEmail(user, user)}</b></div>
       </div>
 
       <div className="pf-group">

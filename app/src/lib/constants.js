@@ -79,3 +79,13 @@ export const OWNER_STEPS = [
 ]
 export const VISIT_TIMES = ['Weekday morning', 'Weekday evening', 'Weekend']
 export const DEMAND_MIN = 20 // only show "people searching your area" once numbers are meaningful
+
+// Emails are partly hidden in the app (ka*****15@gmail.com). The team account and the admin panel see them in full.
+export const TEAM_EMAIL = 'safeplateindia.team@gmail.com'
+export function showEmail(email, viewer) {
+  if (!email) return ''
+  if (String(viewer || '').toLowerCase() === TEAM_EMAIL) return email
+  const [local, domain] = String(email).split('@')
+  const masked = local.length <= 4 ? local[0] + '***' : local.slice(0, 2) + '*****' + local.slice(-2)
+  return domain ? masked + '@' + domain : masked
+}

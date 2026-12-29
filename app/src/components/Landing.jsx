@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { PILLARS } from '../lib/constants.js'
+import { PILLARS, showEmail } from '../lib/constants.js'
 import { track } from '../lib/api.js'
 import { isNative, isInstalled, canPrompt, onInstallChange, promptInstall } from '../lib/install.js'
 
@@ -32,7 +32,7 @@ export default function Landing({ pgs, user, onChoose }) {
         <button className="btn btn-outline btn-block" onClick={() => onChoose('resident')}>🏠 I live in a PG, rate it</button>
         <button className="btn btn-ghost btn-block" onClick={() => onChoose('owner')}>🏢 I own a PG, get verified</button>
         <InstallApp />
-        <p className="landing-foot">{user ? `Signed in as ${user}` : 'Free · Sign in with just your email'}</p>
+        <p className="landing-foot">{user ? `Signed in as ${showEmail(user, user)}` : 'Free · Sign in with just your email'}</p>
       </div>
     </div>
   )

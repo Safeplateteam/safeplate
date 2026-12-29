@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { loadPgDetail, requestVisit, sendFeedback, track, uploadPhoto, addPgPhotos, reportReview, owner } from '../lib/api.js'
-import { PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
+import { showEmail, PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
 import { Gallery, ScorePill, Stars, Sheet, Toast, timeAgo } from '../components/ui.jsx'
 import MapView from '../components/MapView.jsx'
 import { SaveButton } from '../components/PGCard.jsx'
@@ -334,7 +334,7 @@ function Review({ r, onReport, isOwner, onReplied }) {
       <div className="review-head">
         <div className="avatar" style={{ background: anon ? '#344054' : col }}>{anon ? '🕶️' : r.name[0].toUpperCase()}</div>
         <div>
-          <b>{anon ? 'Verified resident' : r.name}</b>
+          <b>{anon ? 'Verified resident' : r.name.includes('@') ? showEmail(r.name) : r.name}</b>
           {r.proof ? <span className="proof-tag">{pe} {pl}</span> : <span className="proof-tag grey">Unverified</span>}
           <small>{[stayText(r), timeAgo(r.created_at)].filter(Boolean).join(' · ')}</small>
         </div>

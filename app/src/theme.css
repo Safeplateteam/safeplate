@@ -323,3 +323,13 @@ body { color: var(--ink); font-size: 15px; -webkit-font-smoothing: antialiased; 
 .pin-dest { background: var(--coral); color: #fff; border-color: #fff; font-size: 12.5px; padding: 6px 10px; transform: translateX(-50%); white-space: nowrap; }
 .dir .leaflet-control-attribution { margin-bottom: 0 !important; }
 .dir-sum .live { color: var(--coral); font-weight: 800; }
+
+/* never let a long line push the page sideways (it made lists jump and feel laggy) */
+html, body { overflow-x: clip; max-width: 100%; }
+.page { overflow-x: clip; }
+.pick.row-between { gap: 10px; }
+.pick.row-between > div { flex: 1; min-width: 0; }
+.pick.row-between > div b { display: block; overflow-wrap: anywhere; }
+.pick.row-between > .btn, .pick.row-between > .badge { flex: none; }
+.pick small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+img { max-width: 100%; }
