@@ -650,3 +650,8 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .listing-editor .photo-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .verification h3 { margin-top: 18px; }
 .plain-list { padding-left: 18px; display: grid; gap: 8px; }
+
+.where-box { display: grid; gap: 8px; margin: 10px 0; }
+.where-box > div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 10px; border-radius: 10px; background: #F3FAF7; font-size: 13px; }
+.dm-group { margin: 16px 0 4px; font-size: 14px; }
+@media (max-width: 560px) { .where-box > div { grid-template-columns: 1fr; } }

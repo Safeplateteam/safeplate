@@ -156,7 +156,7 @@ export default function Admin({ pgs, refresh }) {
       {tab === 'areas' && <Areas pass={pass} flash={flash} />}
       {tab === 'data' && <DataMap />}
       {tab === 'people' && <People pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />}
-      {tab === 'log' && <><Activity pass={pass} /><Emails pass={pass} /></>}
+      {tab === 'log' && <ActivityTabs pass={pass} />}
       {tab === 'owners' && <Owners pass={pass} flash={flash} pgs={pgs} onEdit={setEdit} />}
 
       {tab === 'reviews' && (
@@ -582,41 +582,54 @@ function Activity({ pass }) {
   )
 }
 
-// What we store, where, and who can see it. The database rules enforce this (not just the screens).
-const DATA_MAP = [
-  ['PG listing: name, area, map pin, rent, food, amenities, photos', 'pgs', 'Yes', 'Yes, and can edit'],
-  ['SafePlate scores and team visit checklist / notes', 'pgs, pg_scores', 'Yes', 'Yes, and can edit'],
-  ['Web rating and web reviews (marked "not verified")', 'pgs, web_reviews', 'Yes', 'Yes'],
-  ['Resident reviews: stars, tags, comment, photos', 'reviews', 'Yes, published ones only', 'Yes, all (pending, hidden, rejected)'],
-  ['Reviewer name', 'reviews', 'Only if they chose to show it', 'Yes'],
-  ['Reviewer email', 'reviews', 'Never', 'Yes'],
-  ['Rent receipt / agreement photo', 'private.review_proofs', 'Never', 'Until you approve or reject, then deleted'],
-  ['Review reports', 'review_reports', 'Never', 'Yes'],
-  ['Visit requests: name, phone, move-in', 'visit_requests', 'Never (not even the sender can read it back)', 'Yes'],
-  ['Owner requests: name, phone, email, PG details', 'owner_leads', 'Owner sees only their own status', 'Yes'],
-  ['Sign-in accounts: email, joined, last sign-in', 'Supabase Auth', 'Never', 'Yes (People tab)'],
-  ['Who added a PG / who added a photo', 'pgs.added_by, pg_photo_log', 'Never', 'Yes'],
-  ['PG QR code', 'pgs.qr_code', 'Only on the printed poster', 'Yes (QR poster)'],
-  ['Page views, anonymous session id', 'events', 'Never', 'Totals on the dashboard'],
-  ['"Did this help?" answers', 'feedback', 'Never', 'Totals on the dashboard'],
-  ['Area requests', 'scrape_areas', 'Never', 'Yes (Areas tab)'],
-  ['Photo files', 'Storage bucket "photos"', 'Only photos attached to a PG or review', 'Yes'],
-  ['Owner replies to reviews', 'review_replies', 'Yes, unless the team hides it', 'Yes, and can hide (Reviews tab)'],
-  ['Free beds and rent updates by verified owners', 'pgs', 'Yes (free beds hide after 30 days)', 'Yes, every change in Activity'],
-  ['Emails to owners and the team', 'private.outbox', 'Never', 'Yes (Activity tab), deleted after 30 days'],
-  ['Admin log, admin sessions, passphrase, scraper key', 'private schema', 'Never', 'Log yes; passphrase and keys never shown'],
-]
+// What we store, where, and who can see it, grouped by whose data it is. The database rules enforce this.
+const DATA_MAP = {
+  'Customers (students & residents)': [
+    ['Sign-in accounts: email, joined, last sign-in', 'Supabase Auth', 'Never', 'Yes (People tab)'],
+    ['Reviews: stars, tags, comment, photos', 'reviews', 'Yes, published ones only', 'Yes, all'],
+    ['Reviewer name', 'reviews', 'Only if they chose to show it', 'Yes'],
+    ['Reviewer email', 'reviews', 'Never', 'Yes'],
+    ['Rent receipt / agreement photo', 'private.review_proofs', 'Never', 'Until you approve or reject, then deleted'],
+    ['Visit requests: name, phone, move-in', 'visit_requests', 'Never (not even the sender can read it back)', 'Yes'],
+    ['Review reports', 'review_reports', 'Never', 'Yes'],
+    ['Photos and PGs they added', 'pg_photo_log, pgs', 'Photos yes; who added them never', 'Yes'],
+    ['"Did this help?" answers, page views', 'feedback, events', 'Never', 'Totals on the dashboard'],
+  ],
+  'Owners': [
+    ['Verification requests: name, phone, email, PG details', 'owner_leads', 'Owner sees only their own status', 'Yes'],
+    ['Replies to reviews', 'review_replies', 'Yes, unless the team hides it', 'Yes, and can hide (Reviews tab)'],
+    ['Rent, free beds and photo updates', 'pgs (each change logged)', 'Yes (free beds hide after 30 days)', 'Yes, every change in Activity → Owners'],
+    ['PG QR code', 'pgs.qr_code', 'Only on the printed poster', 'Yes (QR poster)'],
+  ],
+  'Listings (public)': [
+    ['PG listing: name, area, map pin, rent, food, amenities, photos', 'pgs', 'Yes', 'Yes, and can edit'],
+    ['SafePlate scores and visit checklist / notes', 'pgs, pg_scores', 'Yes', 'Yes, and can edit'],
+    ['Web rating and web reviews (marked "not verified")', 'pgs, web_reviews', 'Yes', 'Yes'],
+  ],
+  'Team only': [
+    ['Emails to owners and the team', 'private.outbox', 'Never', 'Yes (Activity → Emails), deleted after 30 days'],
+    ['Admin log, admin sessions, passphrase, scraper key', 'private schema', 'Never', 'Log yes; passphrase and keys never shown'],
+  ],
+}
 function DataMap() {
   return (
     <div className="card">
       <h3>Where our data lives and who sees it</h3>
-      <p className="muted">Everything is stored in our Supabase project "safeplate". Phone numbers and emails are never shown to customers. These rules are enforced by the database itself, so changing a screen can't leak them.</p>
-      <div className="data-map">
-        <div className="dm-row dm-head"><b>Data</b><b>Stored in</b><b>Customers see</b><b>Team sees</b></div>
-        {DATA_MAP.map(([d, w, c, t]) => (
-          <div className="dm-row" key={d}><span>{d}</span><code>{w}</code><span className={c.startsWith('Never') ? 'dm-no' : 'dm-yes'}>{c}</span><span>{t}</span></div>
-        ))}
+      <div className="where-box">
+        <div><b>Live data</b><span>Supabase project "safeplate": the database, plus the "photos" storage bucket for pictures.</span></div>
+        <div><b>Weekly copy</b><span>Every Monday 08:47 IST, emailed to safeplateindia.team@gmail.com as two separate files: <i>safeplate-customers-DATE.zip</i> and <i>safeplate-owners-DATE.zip</i>. Search Gmail for "SafePlate backup".</span></div>
+        <div><b>Any time</b><span>Export tab on the dashboard downloads a CSV of each kind of data.</span></div>
       </div>
+      <p className="muted small">Phone numbers and emails are never shown to customers. These rules are enforced by the database itself, so a mistake on a screen can't leak them.</p>
+      {Object.entries(DATA_MAP).map(([group, rows]) => (
+        <div key={group} className="data-map">
+          <h4 className="dm-group">{group}</h4>
+          <div className="dm-row dm-head"><b>Data</b><b>Stored in</b><b>Customers see</b><b>Team sees</b></div>
+          {rows.map(([d, w, c, t]) => (
+            <div className="dm-row" key={d}><span>{d}</span><code>{w}</code><span className={c.startsWith('Never') ? 'dm-no' : 'dm-yes'}>{c}</span><span>{t}</span></div>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }
@@ -659,6 +672,46 @@ function Emails({ pass }) {
         <div key={r.id} className="log-row">
           <div className="row-between"><b>{r.subject}</b><small>{timeAgo(r.created_at)}</small></div>
           <div className="small muted">{r.to_email} · {r.sent_at ? '✓ sent' : r.last_error ? '⚠ ' + r.last_error : r.tries ? 'retrying' : 'waiting to send'}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Activity, split by whose activity it is
+function ActivityTabs({ pass }) {
+  const [who, setWho] = useState('customers')
+  return (
+    <>
+      <div className="pad" style={{ paddingBottom: 0 }}>
+        <div className="tabs-mini">
+          {[['customers', 'Customers'], ['owners', 'Owners'], ['team', 'Team'], ['emails', 'Emails']].map(([k, l]) => (
+            <button key={k} className={who === k ? 'on' : ''} onClick={() => setWho(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {who === 'team' && <Activity pass={pass} />}
+      {who === 'emails' && <Emails pass={pass} />}
+      {(who === 'customers' || who === 'owners') && <PeopleActivity key={who} pass={pass} who={who} />}
+    </>
+  )
+}
+const KIND_ICON = { account: '👤', review: '⭐', visit: '📅', report: '⚑', photo: '📷', pg: '🏠', request: '📝', status: '🔄', listing: '🛏️', reply: '💬' }
+function PeopleActivity({ pass, who }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => { admin.peopleActivity(pass, who).then(setRows).catch(() => setRows([])) }, []) // eslint-disable-line
+  if (!rows) return <div className="pad"><p className="muted">Loading…</p></div>
+  return (
+    <div className="pad">
+      <p className="small muted">{who === 'customers'
+        ? 'Everything students and residents did: sign-ups, reviews, visit requests, reports, photos, PGs added. Latest 300.'
+        : 'Everything PG owners did: requests, status changes, listing updates, replies, photos. Latest 300.'} "Stored in" shows the database table.</p>
+      {rows.length === 0 && <p className="muted">Nothing yet.</p>}
+      {rows.map((r, i) => (
+        <div key={i} className="log-row">
+          <div className="row-between"><b>{KIND_ICON[r.kind] || '•'} {r.what}</b><small>{timeAgo(r.at)}</small></div>
+          <div className="small muted">{[r.person, r.pg].filter(Boolean).join(' · ')}</div>
+          <div className="small"><code>{r.stored_in}</code></div>
         </div>
       ))}
     </div>

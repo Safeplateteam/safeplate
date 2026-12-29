@@ -24,6 +24,7 @@ export const admin = {
   replies: (pass) => rpc('admin_replies', { pass }),
   setReplyHidden: (pass, review, hide) => rpc('admin_set_reply_hidden', { pass, review, hide }),
   outbox: (pass) => rpc('admin_outbox', { pass }),
+  peopleActivity: (pass, who) => rpc('admin_people_activity', { pass, who }),
   deletePg: (pass, pg) => rpc('admin_delete_pg', { pass, pg }),
   reviewQueue: (pass) => rpc('admin_review_queue', { pass }),
   reviewProof: (pass, review) => rpc('admin_review_proof', { pass, review }),
