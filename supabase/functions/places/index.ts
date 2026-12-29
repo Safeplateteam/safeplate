@@ -5,9 +5,13 @@
 // Secrets: APIFY_TOKEN (set in Supabase -> Edge Functions -> Secrets). SUPABASE_URL, SUPABASE_ANON_KEY and
 // SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
 
+// keys: newer projects provide SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS (JSON), older ones the *_KEY names
+const fromJson = (name: string) => { try { const v = JSON.parse(Deno.env.get(name) ?? '{}'); return v.default ?? Object.values(v)[0] ?? '' } catch { return '' } }
 const URL_ = Deno.env.get('SUPABASE_URL')!
-const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
-const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const ANON = fromJson('SUPABASE_PUBLISHABLE_KEYS') || Deno.env.get('SUPABASE_ANON_KEY') || 'sb_publishable_9_qjvc3ekBBo98OI85vfxw_0vyztTZu'
+const SERVICE = fromJson('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+// secret keys (sb_secret_…) go in the apikey header; old JWT service keys also as Bearer
+const serviceHeaders = () => SERVICE.startsWith('sb_') ? { apikey: SERVICE } : { apikey: SERVICE, Authorization: `Bearer ${SERVICE}` }
 const APIFY = Deno.env.get('APIFY_TOKEN') ?? ''
 const ACTOR = 'compass~crawler-google-places'
 const APIFY_BASE = Deno.env.get('APIFY_BASE') ?? 'https://api.apify.com'   // overridable for tests only
@@ -85,6 +89,7 @@ async function lookup(query: string) {
 
 // copy up to 3 Google photos into storage (smaller size, ~80 KB each) and return the lasting links
 async function cache(placeId: string, photos: string[]) {
+  if (!SERVICE) throw new Error('No service key available to save photos.')
   const id = placeId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80)
   const out: string[] = []
   for (const [n, u] of photos.slice(0, 3).entries()) {
@@ -99,7 +104,7 @@ async function cache(placeId: string, photos: string[]) {
       const path = `web/${id}-${n}.jpg`
       const up = await fetch(`${URL_}/storage/v1/object/photos/${path}`, {
         method: 'POST', body: bytes,
-        headers: { Authorization: `Bearer ${SERVICE}`, apikey: SERVICE, 'Content-Type': type.split(';')[0], 'x-upsert': 'true' } })
+        headers: { ...serviceHeaders(), 'Content-Type': type.split(';')[0], 'x-upsert': 'true' } })
       if (up.ok) out.push(`${URL_}/storage/v1/object/public/photos/${path}`)
     } catch { /* one bad photo must not stop the rest */ }
   }
