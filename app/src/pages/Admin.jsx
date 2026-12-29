@@ -70,10 +70,10 @@ export default function Admin({ pgs, refresh }) {
   )
 
   if (edit) return <PgEditor pass={pass} pg={edit} onClose={async (saved, id) => {
-    const lead = edit.__lead; setEdit(null)
+    const lead = edit.__lead, forClaim = edit.__forClaim; setEdit(null)
     if (saved) {
       if (lead && id) { try { await admin.linkOwnerLead(pass, lead.id, id) } catch (x) { flash(x.message) } }
-      await refresh(); await load(); flash(lead ? 'Saved and linked to the owner request ✓' : 'Saved ✓')
+      await refresh(); await load(); flash(lead ? 'Saved and linked to the owner request ✓' : forClaim ? 'Added ✓ Ask the owner: SafePlate → I own a PG → Find your PG → "This is my PG"' : 'Saved ✓')
       if (lead) setTab('owners')
     }
   }} />
@@ -135,7 +135,8 @@ export default function Admin({ pgs, refresh }) {
 
       {tab === 'pgs' && (
         <div className="pad">
-          <button className="btn btn-primary btn-block" onClick={() => setEdit({ verified: true, amenities: [], photos: [], audit_checklist: {} })}>＋ Onboard a new PG</button>
+          <button className="btn btn-primary btn-block" onClick={() => setEdit({ verified: false, amenities: [], photos: [], audit_checklist: {}, __forClaim: true })}>＋ Add a PG for an owner to claim</button>
+          <button className="btn btn-outline btn-block" style={{ marginTop: 8 }} onClick={() => setEdit({ verified: true, amenities: [], photos: [], audit_checklist: {} })}>＋ Onboard & verify a new PG</button>
           <input className="input" placeholder="Search PGs…" value={q} onChange={e => setQ(e.target.value)} style={{ margin: '12px 0' }} />
           {(pgs || []).filter(p => !t || p.name.toLowerCase().includes(t)).sort((a, b) => (b.source === 'resident' && !b.verified) - (a.source === 'resident' && !a.verified)).map(p => (
             <div key={p.id} className="admin-row">
@@ -319,7 +320,7 @@ function PgEditor({ pass, pg, onClose }) {
     e.preventDefault(); setBusy(true); setErr('')
     const out = { ...p }
     ;['lat', 'lng', 'rent_min', 'rent_max', ...PILLARS.map(x => 'audit_' + x.key)].forEach(k => { out[k] = out[k] === '' || out[k] == null ? null : Number(out[k]) })
-    ;['score', 'created_at', 'verified_at', 'source', 'web_rating', 'web_review_count', 'ext_ref', '__lead', 'dist'].forEach(k => delete out[k])
+    ;['score', 'created_at', 'verified_at', 'source', 'web_rating', 'web_review_count', 'ext_ref', '__lead', '__forClaim', 'dist'].forEach(k => delete out[k])
     try { const id = await admin.savePg(pass, out); onClose(true, id) } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
 
@@ -327,6 +328,7 @@ function PgEditor({ pass, pg, onClose }) {
     <div className="page admin">
       <header className="top simple"><button className="icon-btn" onClick={() => onClose(false)}>‹</button><b>{pg.id ? 'Edit PG' : 'Onboard PG'}</b><span /></header>
       <form className="pad form" onSubmit={save}>
+        {pg.__forClaim && <div className="notice">Adding a PG so its owner can claim it. Fill in the <b>name</b>, <b>sector</b> and press <b>📍 Use my current location</b> while you're at the PG. Leave "Verified" off. Then the owner opens SafePlate → I own a PG → Find your PG, searches the name and taps "This is my PG".</div>}
         <label className="switch-row"><span>{p.verified ? <VerifiedBadge small /> : 'Mark as Verified by SafePlate'}</span>
           <input type="checkbox" checked={!!p.verified} onChange={e => set('verified', e.target.checked)} /></label>
 

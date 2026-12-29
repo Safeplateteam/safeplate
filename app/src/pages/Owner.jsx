@@ -11,7 +11,7 @@ export const MIN_PHOTOS = 5   // owners must show at least 5 real photos; there 
 const blank = { step: 'intro', pg_id: null, isNew: false, lead: null, c: { owner_name: '', phone: '', visit_time: '', pg_name: '', area: '', loc: null },
   d: { rent_min: '', rent_max: '', gender: '', meals: '', amenities: [], photos: [] } }
 
-export default function Owner({ pgs, query }) {
+export default function Owner({ pgs, query, onRefresh }) {
   // Back into a form step of a request that was already sent → skip it (handled in an effect below)
   const [stale] = useState(() => {
     if (query?.lead || !window.history.state?.ownerStep) return false
@@ -43,6 +43,7 @@ export default function Owner({ pgs, query }) {
   // pages that add history without a tap), so the phone / browser back button walks back step by step.
   const fRef = useRef(f); fRef.current = f
   const goStep = (step, patch = {}) => {
+    if (step === 'find') onRefresh?.()   // a PG the team just added shows up at once
     window.history.pushState({ ...(window.history.state || {}), ownerStep: step }, '', window.location.href)
     setF(x => ({ ...x, ...patch, step }))
   }
@@ -78,7 +79,12 @@ export default function Owner({ pgs, query }) {
     const t = q.trim().toLowerCase()
     if (!pgs || t.length < 2) return []
     const sec = t.match(/^(?:sector\s*|sec\s*)?(\d{1,3})$/)
-    return pgs.filter(p => sec ? p.sector === sec[1] : [p.name, p.address].join(' ').toLowerCase().includes(t)).slice(0, 25)
+    if (sec) return pgs.filter(p => p.sector === sec[1]).slice(0, 25)
+    // every word must appear somewhere: "phogat 46" finds "Phogat PG, Sector 46"
+    const words = t.replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(w => w && !['pg', 'sector', 'sec'].includes(w))
+    if (!words.length) return []
+    const hay = (p) => [p.name, p.address, p.sector && 'sector ' + p.sector].join(' ').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
+    return pgs.filter(p => { const h = hay(p); return words.every(w => h.includes(w)) }).slice(0, 25)
   }, [q, pgs])
 
   const submitContact = async (e) => {
@@ -101,13 +107,11 @@ export default function Owner({ pgs, query }) {
   const submitDetails = async () => {
     setBusy(true); setErr('')
     // rent is per bed per month: catch typos (an extra zero, min above max) before sending
-    const lo = f.d.rent_min ? Number(f.d.rent_min) : null, hi = f.d.rent_max ? Number(f.d.rent_max) : null
-    const bad = [lo, hi].some(v => v != null && (v < 1000 || v > 100000))
-    if (bad) { setErr('Rent should be between ₹1,000 and ₹1,00,000 per month. Please check the numbers.'); setBusy(false); return }
-    if (lo != null && hi != null && lo > hi) { setErr('"Rent from" is more than "Rent up to". Please swap them.'); setBusy(false); return }
+    const rent = f.d.rent_min ? Number(f.d.rent_min) : null   // one box: rent per bed per month
+    if (rent != null && (rent < 1000 || rent > 100000)) { setErr('Rent should be between ₹1,000 and ₹1,00,000 per month. Please check the number.'); setBusy(false); return }
     if (f.d.photos.length < MIN_PHOTOS) { setErr(`Please add at least ${MIN_PHOTOS} photos (room, kitchen, food, washroom, building). Or tap "Skip for now" and add them later from My PG.`); setBusy(false); return }
     try {
-      await owner.submit({ id: f.lead, ...f.d })
+      await owner.submit({ id: f.lead, ...f.d, rent_max: f.d.rent_min })
       track('owner_details', f.pg_id, { photos: f.d.photos.length })
       replaceStep('done')
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
@@ -231,8 +235,8 @@ export default function Owner({ pgs, query }) {
         <Progress at={3} />
         <div className="notice ok small">✓ Request sent! Add a few details now and our visit will be quicker. You can skip this.</div>
         <div className="two">
-          <label>Rent from (₹/month)<input className="input" inputMode="numeric" value={f.d.rent_min} onChange={e => setD('rent_min', e.target.value.replace(/\D/g, ''))} /></label>
-          <label>Rent up to (₹/month)<input className="input" inputMode="numeric" value={f.d.rent_max} onChange={e => setD('rent_max', e.target.value.replace(/\D/g, ''))} /></label>
+          <label style={{ gridColumn: '1 / -1' }}>Rent per month (₹)<input className="input" inputMode="numeric" placeholder="e.g. 9000" value={f.d.rent_min} onChange={e => setD('rent_min', e.target.value.replace(/\D/g, '').slice(0, 6))} />
+            <small className="muted">Lowest rent for one bed. Tell our team about other room types on the call.</small></label>
         </div>
         <div className="field"><span className="field-label">For</span>
           <div className="chips wrap">{Object.entries(GENDER_LABEL).map(([k, l]) => (

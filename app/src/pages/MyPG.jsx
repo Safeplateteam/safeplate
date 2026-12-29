@@ -91,12 +91,11 @@ function ListingEditor({ lead, onClose, onSaved }) {
   }
   const save = async () => {
     setErr('')
-    const lo = v.rent_min === '' ? null : Number(v.rent_min), hi = v.rent_max === '' ? null : Number(v.rent_max)
-    if ([lo, hi].some(x => x != null && (x < 1000 || x > 100000))) return setErr('Rent should be between ₹1,000 and ₹1,00,000 per month.')
-    if (lo != null && hi != null && lo > hi) return setErr('"Rent from" is more than "Rent up to". Please swap them.')
+    const rent = v.rent_min === '' ? null : Number(v.rent_min)
+    if (rent != null && (rent < 1000 || rent > 100000)) return setErr('Rent should be between ₹1,000 and ₹1,00,000 per month.')
     setBusy(true)
     try {
-      await owner.updatePg(lead.pg_id, { ...v, add_photos: added, remove_photos: removed })
+      await owner.updatePg(lead.pg_id, { ...v, rent_max: v.rent_min, add_photos: added, remove_photos: removed })
       track('owner_update_listing', lead.pg_id); onSaved()
     } catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
@@ -104,8 +103,8 @@ function ListingEditor({ lead, onClose, onSaved }) {
   return (
     <div className="listing-editor">
       <div className="two">
-        <label>Rent from (₹/month)<input className="input" inputMode="numeric" value={v.rent_min} onChange={e => set('rent_min', e.target.value.replace(/\D/g, ''))} /></label>
-        <label>Rent up to (₹/month)<input className="input" inputMode="numeric" value={v.rent_max} onChange={e => set('rent_max', e.target.value.replace(/\D/g, ''))} /></label>
+        <label style={{ gridColumn: '1 / -1' }}>Rent per month (₹)<input className="input" inputMode="numeric" placeholder="e.g. 9000" value={v.rent_min} onChange={e => set('rent_min', e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <small className="muted">Lowest rent for one bed.</small></label>
       </div>
       <div className="two">
         <label>Beds free<input className="input" inputMode="numeric" placeholder="0 = full" value={v.beds_free} onChange={e => set('beds_free', e.target.value.replace(/\D/g, '').slice(0, 3))} /></label>

@@ -176,7 +176,7 @@ export default function App() {
 
     const pg = route.id && pgs ? pgs.find(p => p.id === route.id) : null
     if (route.name === 'pg') return <PGDetail pg={pg} loading={!pgs} onChange={refresh} />
-    if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} />
+    if (route.name === 'owner') return <Owner pgs={pgs} query={route.query} onRefresh={refresh} />
     if (route.name === 'my-pg') return <MyPG />
     if (route.name === 'review') return <ReviewForm pg={pg} pgs={pgs} code={route.query.code} onDone={refresh} />
     return <Home pgs={pgs} err={err} user={user} onHome={() => setEntered(false)} onSignOut={async () => { await signOutEmail(); setUser(null); setEntered(false) }} />
