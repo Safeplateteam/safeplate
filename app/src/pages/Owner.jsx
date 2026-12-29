@@ -143,7 +143,7 @@ export default function Owner({ pgs, query }) {
         </div>
         <h3 className="mt">What our team checks on the visit</h3>
         <ul className="checklist">{CHECKLIST.map(([k, l]) => <li key={k} className="ok">☑ {l}</li>)}</ul>
-        <p className="muted small">Our team visits once (about 20 minutes). We never charge for verification during the pilot and owners cannot edit or remove resident reviews.</p>
+        <p className="muted small">Our team visits once (about 20 minutes). We never charge for verification during the pilot and owners cannot edit or remove resident reviews. <a className="link" onClick={() => go('/verification')}>What verification means →</a></p>
         <button className="btn btn-primary btn-block btn-lg" onClick={() => { goStep('find'); track('owner_form_start') }}>Find your PG</button>
         {mine.length > 0 && <button className="btn btn-ghost btn-block" onClick={() => go('/my-pg')}>Already applied? See your status ({mine.length})</button>}
       </div>
@@ -268,6 +268,7 @@ export default function Owner({ pgs, query }) {
         <h2>Thank you!</h2>
         <p>The SafePlate team will call you within 2 days to schedule the visit.</p>
         <Tracker status="new" />
+        <p className="small muted">Before the visit, keep proof that you own or manage the PG ready: electricity bill, rent agreement or ID. <a className="link" onClick={() => go('/verification')}>What we check</a></p>
         <button className="btn btn-primary btn-block" onClick={toMyPg}>See my PG status</button>
         <button className="btn btn-ghost btn-block" onClick={() => { try { localStorage.removeItem(SAVE) } catch {} go('/', { replace: true }) }}>Back to home</button>
       </div>
@@ -285,11 +286,12 @@ function Progress({ at }) {
 
 export function Tracker({ status }) {
   if (status === 'rejected') return <div className="notice error small">Not approved this time. Our team will tell you why on call.</div>
-  const idx = OWNER_STEPS.findIndex(s => s[0] === status)
+  // "verified" is the finish line: every step shows as done
+  const idx = status === 'verified' ? OWNER_STEPS.length : OWNER_STEPS.findIndex(s => s[0] === status)
   return (
     <ol className="tracker">
       {OWNER_STEPS.map(([k, l, d], i) => (
-        <li key={k} className={i < idx ? 'done' : i === idx ? 'now' : ''}><b>{l}</b><small>{d}</small></li>
+        <li key={k} className={i < idx ? 'step-done' : i === idx ? 'now' : ''}><b>{l}</b><small>{d}</small></li>
       ))}
     </ol>
   )

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Gallery, VerifiedBadge, ScorePill, Bar, Stars } from './ui.jsx'
-import { PILLARS, GENDER_LABEL, rentText, scoreColor } from '../lib/constants.js'
+import { PILLARS, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
 
 export default function PGCard({ pg, onOpen, compact }) {
   const s = pg.score || {}
@@ -26,6 +26,7 @@ export default function PGCard({ pg, onOpen, compact }) {
           {pg.dist != null && <b className="dist">📍 {pg.dist < 1 ? `${Math.round(pg.dist * 1000)} m` : `${pg.dist.toFixed(1)} km`}</b>}
           {[pg.sector && `Sector ${pg.sector}`, GENDER_LABEL[pg.gender], rent].filter(Boolean).join(' · ') || (pg.dist == null ? pg.address : '')}
         </div>
+        {vacancyText(pg) && <div className={'vacancy-chip' + (pg.beds_free === 0 ? ' full' : '')}>🛏️ {vacancyText(pg)}</div>}
         {(pg.verified || s.review_count > 0) && (
           <div className="pillar-dots">
             {PILLARS.map(p => {

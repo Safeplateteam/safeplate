@@ -59,7 +59,7 @@ export async function currentUser() {
 // Public web link of the app (used inside QR posters)
 export const PUBLIC_URL = 'https://safeplateteam.github.io/safeplate/'
 
-export const PG_COLS = 'id,name,address,sector,lat,lng,verified,source,gender,rent_min,rent_max,meals,amenities,photos,web_rating,web_review_count,audit_food,audit_hygiene,audit_amenities,audit_security,audit_notes,audit_checklist,verified_at,created_at'
+export const PG_COLS = 'id,name,address,sector,lat,lng,verified,source,gender,rent_min,rent_max,meals,amenities,photos,web_rating,web_review_count,audit_food,audit_hygiene,audit_amenities,audit_security,audit_notes,audit_checklist,verified_at,created_at,beds_free,free_from,owner_updated_at'
 
 export async function loadPgs() {
   const [{ data: pgs, error }, { data: scores }] = await Promise.all([
@@ -103,6 +103,9 @@ export const owner = {
   myLeads: () => rpc('owner_my_leads', {}),
   cancel: (id) => rpc('owner_cancel', { lead_id: id }),
   demand: (sec) => rpc('area_demand', { sec }),
+  // verified owners only (checked in the database)
+  updatePg: (pg, changes) => rpc('owner_update_pg', { pg, changes }),
+  reply: (review, body) => rpc('owner_reply', { review, body }),
 }
 
 export async function requestVisit(v) {

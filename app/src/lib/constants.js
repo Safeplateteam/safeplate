@@ -48,6 +48,7 @@ export const CHECKLIST = [
   ['kitchen_clean', 'Kitchen clean on visit'], ['ro_serviced', 'RO serviced in last 3 months'], ['pest_control', 'Pest control in last 3 months'],
   ['menu_displayed', 'Weekly menu displayed'], ['cctv_working', 'CCTV working (checked)'], ['fire_safety', 'Fire extinguisher present'], ['power_backup', 'Electricity backup working (inverter / DG)'],
   ['washroom_clean', 'Washrooms clean'], ['owner_responsive', 'Owner / manager on-site'],
+  ['owner_proof', 'Owner / lease proof checked (bill, agreement or ID)'],
 ]
 
 export const GENDER_LABEL = { boys: 'Boys', girls: 'Girls', coed: 'Co-ed' }
@@ -58,6 +59,15 @@ export const rentText = (p) =>
   p.rent_min ? (p.rent_max && p.rent_max !== p.rent_min ? `${rupees(p.rent_min)}–${rupees(p.rent_max)}` : rupees(p.rent_min)) + '/mo' : null
 
 // owner request progress (shown to owners and the team)
+// free beds, as last updated by the verified owner (hidden after 30 days without an update)
+export function vacancyText(p) {
+  if (p?.beds_free == null || !p.owner_updated_at) return null
+  if (Date.now() - new Date(p.owner_updated_at).getTime() > 30 * 864e5) return null
+  if (p.beds_free === 0) return 'Full right now'
+  const from = p.free_from && new Date(p.free_from) > new Date() ? ' from ' + new Date(p.free_from).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ' now'
+  return `${p.beds_free} bed${p.beds_free > 1 ? 's' : ''} free${from}`
+}
+
 export const OWNER_STEPS = [
   ['new', 'Request received', 'We have your details.'],
   ['contacted', 'Call done', 'Our team has spoken with you.'],

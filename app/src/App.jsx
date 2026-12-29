@@ -13,6 +13,7 @@ import ReviewGame from './components/ReviewGame.jsx'
 import ReviewForm from './pages/ReviewForm.jsx'
 import Owner from './pages/Owner.jsx'
 import MyPG from './pages/MyPG.jsx'
+import Verification from './pages/Verification.jsx'
 
 // tiny hash router: #/  #/pg/:id  #/review/:id?code=  #/admin  #/poster/:id
 function parse() {
@@ -73,7 +74,7 @@ export default function App() {
     if (st.d != null) return true              // page reloaded inside the app
     // (no history entries are added at page load: Chrome would then skip the whole site on back)
     // shared links (review QR, owner sign-up, My PG, a PG page) open that page, not the welcome screen
-    if (['review', 'owner', 'my-pg', 'pg'].includes(parse().name)) { window.history.replaceState({ d: 0 }, '', window.location.hash); return true }
+    if (['review', 'owner', 'my-pg', 'pg', 'verification'].includes(parse().name)) { window.history.replaceState({ d: 0 }, '', window.location.hash); return true }
     const spot = recentSpot()
     if (spot && (!window.location.hash || window.location.hash === '#/')) {
       window.history.replaceState({ d: 0 }, '', spot && spot !== '#' ? spot : '#/')
@@ -168,6 +169,7 @@ export default function App() {
       const demoPg = (route.query.pg && pgs?.find(p => p.id === route.query.pg)) || pgs?.find(p => p.sector === '30') || { name: 'Your PG', sector: '30' }
       return <ReviewGame key={demoPg.id || 'demo'} pg={demoPg} pgs={pgs} demo onBack={() => goBack('/')} />
     }
+    if (route.name === 'verification') return <Verification />   // public: linked from emails and the badge
     if (user === undefined) return <div className="page center"><img src="./icon.svg" alt="" style={{ width: 64, opacity: .8 }} /></div>
     if (!entered) return <Landing pgs={pgs} user={user} onChoose={choose} />
     if (!user) return <Login onDone={setUser} />

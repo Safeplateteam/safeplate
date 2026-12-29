@@ -365,7 +365,7 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .tracker li::after { content: ''; position: absolute; left: 12px; top: 19px; bottom: 0; width: 2px; background: #EAECF0; }
 .tracker li:last-child::after { display: none; }
 .tracker li b { display: block; font-size: 14px; } .tracker li small { font-size: 12px; }
-.tracker li.done { color: var(--ink-2); } .tracker li.done::before { background: var(--green-2); border-color: var(--green-2); }
+.tracker li.step-done { color: var(--ink-2); } .tracker li.step-done::before { background: var(--green-2); border-color: var(--green-2); }
 .tracker li.now { color: var(--ink); } .tracker li.now::before { border-color: var(--green-2); box-shadow: 0 0 0 4px var(--green-soft); }
 .mypg-card { background: #fff; border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 12px; }
 .mypg-card h3 { font-size: 17px; }
@@ -631,3 +631,22 @@ button, .chip, .action, .pick { touch-action: manipulation; }
 .dm-no { color: #B42318; font-weight: 600; }
 .dm-yes { color: #0F5132; }
 @media (max-width: 560px) { .dm-row { grid-template-columns: 1fr 1fr; } .dm-head { display: none; } }
+
+/* owner trust features */
+.badge-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.link-btn.small { font-size: 13px; }
+.owner-note { margin: 10px 0; }
+.facts .vacancy { background: #E8F5EF; color: #0F5132; font-weight: 600; }
+.owner-updated { display: block; margin-top: 4px; font-size: 12px; }
+.vacancy-chip { display: inline-block; margin: 6px 0 2px; padding: 3px 10px; border-radius: 999px; background: #E8F5EF; color: #0F5132; font-size: 12px; font-weight: 600; }
+.vacancy-chip.full { background: #F2F4F7; color: #475467; }
+.owner-reply { margin-top: 10px; padding: 10px 12px; border-left: 3px solid #0E7C66; background: #F3FAF7; border-radius: 0 10px 10px 0; }
+.owner-reply b { font-size: 13px; }
+.owner-reply p { margin: 6px 0 0; }
+.reply-box { margin-top: 10px; display: grid; gap: 8px; }
+.reply-box textarea { resize: vertical; font: inherit; }
+.listing-editor { margin-top: 12px; padding: 12px; border-radius: 12px; background: #F7F8FA; display: grid; gap: 10px; }
+.listing-editor .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.listing-editor .photo-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.verification h3 { margin-top: 18px; }
+.plain-list { padding-left: 18px; display: grid; gap: 8px; }

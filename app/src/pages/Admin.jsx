@@ -156,12 +156,13 @@ export default function Admin({ pgs, refresh }) {
       {tab === 'areas' && <Areas pass={pass} flash={flash} />}
       {tab === 'data' && <DataMap />}
       {tab === 'people' && <People pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />}
-      {tab === 'log' && <Activity pass={pass} />}
+      {tab === 'log' && <><Activity pass={pass} /><Emails pass={pass} /></>}
       {tab === 'owners' && <Owners pass={pass} flash={flash} pgs={pgs} onEdit={setEdit} />}
 
       {tab === 'reviews' && (
         <div className="pad">
           <ReviewChecks pass={pass} flash={flash} onChange={async () => { await load(); await refresh() }} />
+          <OwnerReplies pass={pass} flash={flash} />
           <h3>All recent reviews</h3>
           {dash.recent_reviews.length === 0 && <p className="muted">No reviews yet.</p>}
           {dash.recent_reviews.map(r => (
@@ -200,7 +201,10 @@ function Owners({ pass, flash, pgs, onEdit }) {
   const [show, setShow] = useState('open')
   const load = () => admin.ownerLeads(pass).then(setLeads).catch(e => flash(e.message))
   useEffect(() => { load() }, []) // eslint-disable-line
-  const set = async (l, st) => { await admin.setOwnerLead(pass, l.id, st); load() }
+  const set = async (l, st) => {
+    try { await admin.setOwnerLead(pass, l.id, st); flash('Updated ✓ The owner gets an email within 10 minutes.') } catch (x) { flash(x.message) }
+    load()
+  }
   // open the PG editor pre-filled from the request (existing Google listing or a new PG)
   const coords = (l) => { const m = String(l.message || '').match(/(\d{2}\.\d+),\s*(\d{2}\.\d+)/); return m ? { lat: +m[1], lng: +m[2] } : null }
   const openEditor = (l) => {
@@ -556,7 +560,8 @@ const ACTION_LABEL = { 'update pgs': 'Edited PG', 'insert pgs': 'Added PG', 'del
   'delete reviews': 'Deleted review', 'update owner_leads': 'Updated owner request', 'delete owner_leads': 'Deleted owner request',
   'update scrape_areas': 'Changed area', 'insert scrape_areas': 'Added area', 'update visit_requests': 'Updated visit request',
   'admin login': '🔓 Signed in to admin', 'admin login refused: not a team email': '⛔ Refused: not a team email', exported: '⬇ Exported data',
-  'deleted person data': "🗑 Deleted a person's data", 'viewed person data': "👁 Viewed a person's data" }
+  'deleted person data': "🗑 Deleted a person's data", 'viewed person data': "👁 Viewed a person's data",
+  'owner updated listing': '🏠 Owner updated listing', 'update review_replies': 'Hid / showed an owner reply' }
 function Activity({ pass }) {
   const [rows, setRows] = useState(null)
   useEffect(() => { admin.activity(pass).then(setRows).catch(() => setRows([])) }, []) // eslint-disable-line
@@ -596,6 +601,9 @@ const DATA_MAP = [
   ['"Did this help?" answers', 'feedback', 'Never', 'Totals on the dashboard'],
   ['Area requests', 'scrape_areas', 'Never', 'Yes (Areas tab)'],
   ['Photo files', 'Storage bucket "photos"', 'Only photos attached to a PG or review', 'Yes'],
+  ['Owner replies to reviews', 'review_replies', 'Yes, unless the team hides it', 'Yes, and can hide (Reviews tab)'],
+  ['Free beds and rent updates by verified owners', 'pgs', 'Yes (free beds hide after 30 days)', 'Yes, every change in Activity'],
+  ['Emails to owners and the team', 'private.outbox', 'Never', 'Yes (Activity tab), deleted after 30 days'],
   ['Admin log, admin sessions, passphrase, scraper key', 'private schema', 'Never', 'Log yes; passphrase and keys never shown'],
 ]
 function DataMap() {
@@ -609,6 +617,50 @@ function DataMap() {
           <div className="dm-row" key={d}><span>{d}</span><code>{w}</code><span className={c.startsWith('Never') ? 'dm-no' : 'dm-yes'}>{c}</span><span>{t}</span></div>
         ))}
       </div>
+    </div>
+  )
+}
+
+// Owners' public replies under reviews: the team can hide one that is rude or untrue
+function OwnerReplies({ pass, flash }) {
+  const [rows, setRows] = useState(null)
+  const load = () => admin.replies(pass).then(setRows).catch(() => setRows([]))
+  useEffect(() => { load() }, []) // eslint-disable-line
+  if (!rows || rows.length === 0) return null
+  const toggle = async (r) => { try { await admin.setReplyHidden(pass, r.review_id, !r.hidden); flash(r.hidden ? 'Reply shown again' : 'Reply hidden'); load() } catch (x) { flash(x.message) } }
+  return (
+    <>
+      <h3>Owner replies</h3>
+      <p className="small muted">Verified owners can post one public reply per review. Hide replies that are rude, threatening or reveal private details.</p>
+      {rows.map(r => (
+        <div key={r.review_id} className={'admin-review' + (r.hidden ? ' hidden' : '')}>
+          <div className="row-between"><b>{r.pg}</b><small>{timeAgo(r.updated_at)}</small></div>
+          <div className="small muted">Review: “{String(r.review || '').slice(0, 120)}”</div>
+          <p className="pre">🏠 {r.body}</p>
+          <div className="small muted">{r.email}{r.hidden ? ' · hidden' : ''}</div>
+          <button className="btn btn-small btn-outline" onClick={() => toggle(r)}>{r.hidden ? 'Show reply' : 'Hide reply'}</button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+// Emails waiting or sent (owner status updates, team alerts)
+function Emails({ pass }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => { admin.outbox(pass).then(setRows).catch(() => setRows([])) }, []) // eslint-disable-line
+  if (!rows) return null
+  return (
+    <div className="pad">
+      <h3>Emails</h3>
+      <p className="small muted">Sent every 10 minutes. Kept for 30 days.</p>
+      {rows.length === 0 && <p className="muted">No emails yet.</p>}
+      {rows.map(r => (
+        <div key={r.id} className="log-row">
+          <div className="row-between"><b>{r.subject}</b><small>{timeAgo(r.created_at)}</small></div>
+          <div className="small muted">{r.to_email} · {r.sent_at ? '✓ sent' : r.last_error ? '⚠ ' + r.last_error : r.tries ? 'retrying' : 'waiting to send'}</div>
+        </div>
+      ))}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { loadPgDetail, requestVisit, sendFeedback, track, uploadPhoto, addPgPhotos, reportReview } from '../lib/api.js'
-import { PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor } from '../lib/constants.js'
+import { loadPgDetail, requestVisit, sendFeedback, track, uploadPhoto, addPgPhotos, reportReview, owner } from '../lib/api.js'
+import { PILLARS, ISSUE_LABEL, POSITIVE, AMENITY_LABEL, CHECKLIST, GENDER_LABEL, rentText, scoreColor, vacancyText } from '../lib/constants.js'
 import { Gallery, VerifiedBadge, UnverifiedBadge, ScorePill, Bar, Stars, Sheet, Toast, timeAgo } from '../components/ui.jsx'
 import MapView from '../components/MapView.jsx'
 import { go, goBack } from '../App.jsx'
@@ -15,7 +15,12 @@ export default function PGDetail({ pg, loading, onChange }) {
   const [how, setHow] = useState(false)
   const [reporting, setReporting] = useState(null)
   const [uploading, setUploading] = useState(0)
+  const [isOwner, setIsOwner] = useState(false)   // the verified owner of this PG can reply to reviews
   useEffect(() => { if (pg) loadPgDetail(pg.id).then(setD) }, [pg])
+  useEffect(() => {
+    if (pg?.verified) owner.myLeads().then(ls => setIsOwner(ls.some(l => l.pg_id === pg.id && l.status === 'verified'))).catch(() => {})
+  }, [pg])
+  const reload = () => loadPgDetail(pg.id).then(setD)
 
   // count how often each problem is mentioned by residents
   const issueCounts = useMemo(() => {
@@ -61,14 +66,17 @@ export default function PGDetail({ pg, loading, onChange }) {
       </div>
 
       <div className="detail-body">
-        {pg.verified ? <VerifiedBadge /> : <UnverifiedBadge />}
+        {pg.verified ? <div className="badge-row"><VerifiedBadge /><button className="link-btn small" onClick={() => go('/verification')}>What does this mean?</button></div> : <UnverifiedBadge />}
+        {isOwner && <div className="notice owner-note">🏠 This is your PG. You can reply to reviews below. <a className="link" onClick={() => go('/my-pg')}>Update rent & free beds</a></div>}
         <h1>{pg.name}</h1>
         <div className="muted">{pg.address || (pg.sector && `Sector ${pg.sector}, Gurgaon`)}</div>
         <div className="facts">
           {rentText(pg) && <span>💰 {rentText(pg)}</span>}
           {pg.gender && <span>👤 {GENDER_LABEL[pg.gender]}</span>}
           {pg.meals && <span>🍽️ {pg.meals}</span>}
+          {vacancyText(pg) && <span className="vacancy" title={'Updated by the owner ' + timeAgo(pg.owner_updated_at)}>🛏️ {vacancyText(pg)}</span>}
         </div>
+        {vacancyText(pg) && <small className="muted owner-updated">Rent and free beds updated by the verified owner {timeAgo(pg.owner_updated_at)}</small>}
 
         {(pg.verified || s.review_count > 0) && (
           <section className="block trust">
@@ -132,7 +140,7 @@ export default function PGDetail({ pg, loading, onChange }) {
           </div>
           <button className="trust-line" onClick={() => { setHow(true); track('how_verify_open', pg.id) }}>🛡️ Only verified residents can review · <u>How we check</u></button>
           {d && verifiedReviews.length === 0 && <p className="muted">No verified reviews yet. Live here? Be the first, it takes about a minute.</p>}
-          {verifiedReviews.map(r => <Review key={r.id} r={r} onReport={() => setReporting(r)} />)}
+          {verifiedReviews.map(r => <Review key={r.id} r={r} onReport={() => setReporting(r)} isOwner={isOwner} onReplied={(m) => { reload(); flash(m) }} />)}
           {olderReviews.length > 0 && (
             <>
               <button className="link-btn" onClick={() => setOlder(!older)}>{older ? 'Hide' : 'Show'} {olderReviews.length} older unverified review{olderReviews.length > 1 ? 's' : ''}</button>
@@ -271,7 +279,16 @@ function stayText(r) {
   }
   return r.months_stayed ? `Stayed ${r.months_stayed} mo` : ''
 }
-function Review({ r, onReport }) {
+function Review({ r, onReport, isOwner, onReplied }) {
+  const [replying, setReplying] = useState(false)
+  const [text, setText] = useState(r.owner_reply || '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const send = async (body) => {
+    setBusy(true); setErr('')
+    try { await owner.reply(r.id, body); setReplying(false); track('owner_reply', r.pg_id); onReplied?.(body ? 'Reply posted ✓' : 'Reply removed') }
+    catch (x) { setErr(x.message) } finally { setBusy(false) }
+  }
   const anon = !r.name
   const col = AVATAR_COLORS[(r.id || '').charCodeAt(0) % AVATAR_COLORS.length]
   const [pe, pl] = PROOF[r.proof] || ['', '']
@@ -290,6 +307,22 @@ function Review({ r, onReport }) {
       {r.issues?.length > 0 && <div className="issue-tags">{[...r.issues].sort((a, b) => POSITIVE.has(b) - POSITIVE.has(a)).slice(0, 6).map(i => <span key={i} className={'issue' + (POSITIVE.has(i) ? ' good' : '')}>{ISSUE_LABEL[i] || i}</span>)}</div>}
       {r.comment && <p className="pre">{r.comment}</p>}
       {r.photos?.length > 0 && <div className="thumbs">{r.photos.map(u => <img key={u} src={u} alt="" />)}</div>}
+      {r.owner_reply && !replying && (
+        <div className="owner-reply"><div className="row-between"><b>🏠 Reply from the owner</b><small>{timeAgo(r.owner_reply_at)}</small></div><p className="pre">{r.owner_reply}</p></div>
+      )}
+      {isOwner && !replying && <button className="link-btn small" onClick={() => { setText(r.owner_reply || ''); setReplying(true) }}>{r.owner_reply ? 'Edit your reply' : 'Reply as the owner'}</button>}
+      {replying && (
+        <div className="reply-box">
+          <textarea className="input" rows={3} maxLength={500} value={text} onChange={e => setText(e.target.value)} placeholder="Thank them, and say what you've done about it. Be polite: everyone can read this." />
+          <div className="row-between"><small className="muted">{text.length}/500 · one public reply per review</small></div>
+          {err && <div className="notice error">{err}</div>}
+          <div className="admin-actions">
+            <button className="btn btn-small btn-primary" disabled={busy || text.trim().length < 2} onClick={() => send(text.trim())}>{busy ? 'Posting…' : 'Post reply'}</button>
+            {r.owner_reply && <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => send('')}>Remove reply</button>}
+            <button className="btn btn-small btn-ghost" disabled={busy} onClick={() => setReplying(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
